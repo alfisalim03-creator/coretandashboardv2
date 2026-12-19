@@ -990,10 +990,67 @@
             font-variant-numeric: tabular-nums;
         }
 
+        /* ==========================================================
+           SISTEM ANIMASI 7 HARI RAYA INDONESIA (GPU-LIGHT & NON-BLOCKING)
+        ========================================================== */
+        #holidayParticles {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 40;
+            overflow: hidden;
+        }
+        .holiday-particle {
+            position: absolute;
+            top: -40px;
+            user-select: none;
+            pointer-events: none;
+            will-change: transform, opacity;
+        }
+        @keyframes anim-fall {
+            0%   { transform: translate3d(0, -30px, 0) rotate(0deg); opacity: 0; }
+            12%  { opacity: var(--p-op, 0.72); }
+            88%  { opacity: var(--p-op, 0.72); }
+            100% { transform: translate3d(var(--p-drift, 24px), 106vh, 0) rotate(var(--p-rot, 240deg)); opacity: 0; }
+        }
+        @keyframes anim-sway {
+            0%, 100% { transform: translate3d(0, 0, 0) rotate(-6deg); }
+            50%      { transform: translate3d(var(--p-drift, 12px), 10px, 0) rotate(6deg); }
+        }
+        @keyframes anim-twinkle {
+            0%, 100% { transform: scale(0.82) rotate(0deg); opacity: 0.25; }
+            50%      { transform: scale(1.18) rotate(12deg); opacity: var(--p-op, 0.85); }
+        }
+        @keyframes anim-bloom {
+            0%   { transform: translate3d(0, 102vh, 0) scale(0.65) rotate(0deg); opacity: 0; }
+            15%  { opacity: var(--p-op, 0.78); }
+            85%  { opacity: var(--p-op, 0.78); }
+            100% { transform: translate3d(var(--p-drift, -20px), -40px, 0) scale(1.12) rotate(180deg); opacity: 0; }
+        }
+        @keyframes anim-lotus {
+            0%, 100% { transform: translate3d(0, 0, 0) scale(0.95) rotate(-4deg); opacity: 0.55; }
+            50%      { transform: translate3d(var(--p-drift, 10px), -14px, 0) scale(1.08) rotate(4deg); opacity: var(--p-op, 0.88); }
+        }
+        .anim-fall    { animation: anim-fall var(--p-dur, 11s) linear var(--p-delay, 0s) infinite; }
+        .anim-sway    { animation: anim-sway var(--p-dur, 4.5s) ease-in-out var(--p-delay, 0s) infinite; }
+        .anim-twinkle { animation: anim-twinkle var(--p-dur, 3.2s) ease-in-out var(--p-delay, 0s) infinite; }
+        .anim-bloom   { animation: anim-bloom var(--p-dur, 12s) ease-out var(--p-delay, 0s) infinite; }
+        .anim-lotus   { animation: anim-lotus var(--p-dur, 5.5s) ease-in-out var(--p-delay, 0s) infinite; }
+
+        @keyframes holidayBannerSlide {
+            from { opacity: 0; transform: translateY(-8px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+        #holidayBanner {
+            animation: holidayBannerSlide 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
         @media (prefers-reduced-motion: reduce) {
             #dashboardWrapper { transition: none; }
             .animate-row { animation: none; opacity: 1; }
             .mom-accordion-grid { transition: none; }
+            #holidayParticles { display: none !important; }
+            #holidayBanner { animation: none; }
         }
 
         input[type="date"] { position: relative; cursor: pointer; }
@@ -1005,6 +1062,9 @@
     </style>
 </head>
 <body class="p-3 sm:p-6 text-slate-800">
+
+    <!-- PARTIKEL ANIMASI HARI RAYA (TIDAK MENGHALANGI KLIK) -->
+    <div id="holidayParticles" aria-hidden="true"></div>
 
     <!-- LOADING OVERLAY UTAMA -->
     <div id="loadingOverlay" class="fixed inset-0 bg-white/80 backdrop-blur-sm z-50 flex flex-col items-center justify-start pt-16 sm:pt-20 transition-opacity duration-300">
@@ -1019,6 +1079,9 @@
 
     <!-- WRAPPER DASHBOARD PROPORSIONAL -->
     <div id="dashboardWrapper" class="w-full max-w-[1440px] mx-auto space-y-4 sm:space-y-6 px-2 sm:px-6">
+
+        <!-- BANNER UCAPAN HARI RAYA OTOMATIS -->
+        <div id="holidayBanner" class="hidden rounded-2xl shadow-sm border px-4 py-3 sm:px-5 sm:py-3.5 transition-all"></div>
 
         <!-- HEADER & BADGE WAKTU UPDATE -->
         <div class="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 border-b border-slate-200 pb-4">
@@ -1132,7 +1195,7 @@
                 <!-- KARTU ATAS: Top Kinerja Region -->
                 <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-100 flex flex-col">
                     <h3 id="regionChartTitle" class="text-sm font-semibold text-slate-700 mb-4 flex items-center gap-2">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-amber-500"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55-.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-amber-500"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55-.47.98-.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
                         Top Kinerja Region
                     </h3>
                     <div class="overflow-y-auto table-scroll" style="max-height: 420px;">
@@ -1167,8 +1230,7 @@
                 </div>
             </div>
         </div>
-
-        <!-- WADAH 2: PROGRES TAGIHAN -->
+<!-- WADAH 2: PROGRES TAGIHAN -->
         <div id="progresContainer" class="hidden space-y-4 sm:space-y-6 pb-8">
             <div class="flex flex-col items-center justify-center">
                 <div class="bg-slate-100 p-1.5 rounded-xl inline-flex w-full sm:w-auto overflow-x-auto text-sm font-semibold shadow-inner border border-slate-200 hide-scrollbar">
@@ -1400,7 +1462,7 @@
             <!-- LEADERBOARD REGION -->
             <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
                 <h3 class="text-sm font-semibold text-slate-700 mb-4 flex items-center gap-2">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-amber-500"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55-.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-amber-500"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55-.47.98-.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
                     Leaderboard Region Tertinggi
                 </h3>
                 <div class="overflow-x-auto table-scroll">
@@ -1760,6 +1822,387 @@
         }
 
         /* ==========================================================
+            SISTEM ANIMASI 7 HARI RAYA INDONESIA
+        ========================================================== */
+        // Tanggal default hari raya bergerak (opsional dioverride otomatis oleh Apps Script lewat res.holidayDates)
+        // Verifikasi & sesuaikan kembali tiap tahun mengikuti SKB 3 Menteri terbaru.
+        const HOLIDAY_DEFAULT_MOVABLE = {
+            2026: {
+                imlek: '2026-02-17',
+                nyepi: '2026-03-19',
+                idulfitri: '2026-03-20',
+                waisak: '2026-05-31',
+                iduladha: '2026-05-27'
+            },
+            2027: {
+                imlek: '2027-02-06',
+                nyepi: '2027-03-09',
+                idulfitri: '2027-03-10',
+                waisak: '2027-05-20',
+                iduladha: '2027-05-17'
+            }
+        };
+
+        const HOLIDAY_SVGS = {
+            snowflake: (c) => `<svg viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round"><path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07"/><path d="M12 5l-2-2m2 2l2-2M12 19l-2 2m2-2l2 2M5 12l-2-2m2 2l-2 2M19 12l2-2m-2 2l2 2"/></svg>`,
+            star:      (c) => `<svg viewBox="0 0 24 24" fill="${c}"><path d="M12 2l2.3 6.9L21 12l-6.7 3.1L12 22l-2.3-6.9L3 12l6.7-3.1L12 2z"/></svg>`,
+            lantern:   (c, a) => `<svg viewBox="0 0 24 34" fill="none"><line x1="12" y1="0" x2="12" y2="6" stroke="${a}" stroke-width="1.5"/><rect x="8" y="6" width="8" height="2" rx="1" fill="${a}"/><ellipse cx="12" cy="16" rx="7" ry="8.5" fill="${c}" opacity="0.9"/><path d="M12 7.5v17M8.5 8.5c-2 4-2 11 0 15M15.5 8.5c2 4 2 11 0 15" stroke="${a}" stroke-width="0.9" opacity="0.7"/><rect x="8.5" y="24" width="7" height="2" rx="1" fill="${a}"/><line x1="12" y1="26" x2="12" y2="32" stroke="${a}" stroke-width="1.5"/></svg>`,
+            petal:     (c) => `<svg viewBox="0 0 24 24" fill="${c}" opacity="0.85"><path d="M12 2C7 7 5 12 7.5 17.5C9 20.5 11 22 12 22c1 0 3-1.5 4.5-4.5C19 12 17 7 12 2z"/></svg>`,
+            ketupat:   (c, a) => `<svg viewBox="0 0 24 32" fill="none"><line x1="12" y1="0" x2="12" y2="5" stroke="${a}" stroke-width="1.2"/><path d="M12 5L20 14L12 23L4 14Z" fill="${c}" stroke="${a}" stroke-width="1.3"/><path d="M8 9.5L16 18.5M16 9.5L8 18.5" stroke="${a}" stroke-width="1" opacity="0.75"/><path d="M10 23l-2 7M14 23l2 7" stroke="${c}" stroke-width="1.4" stroke-linecap="round"/></svg>`,
+            crescent:  (c) => `<svg viewBox="0 0 24 24" fill="${c}"><path d="M17.5 14.5A7.5 7.5 0 019.5 6.5a7.5 7.5 0 01.6-2.9A8.5 8.5 0 1019.4 14a7.5 7.5 0 01-1.9.5z"/></svg>`,
+            lotus:     (c, a) => `<svg viewBox="0 0 28 24" fill="none"><path d="M14 4c-2.5 4-3 8.5 0 13 3-4.5 2.5-9 0-13z" fill="${c}"/><path d="M14 17c-4-2-7-6.5-7-10.5 3.5 1 6 4.5 7 10.5z" fill="${c}" opacity="0.8"/><path d="M14 17c4-2 7-6.5 7-10.5-3.5 1-6 4.5-7 10.5z" fill="${c}" opacity="0.8"/><path d="M14 17.5c-5-0.5-9.5-3-11-6.5 4.2-.5 8.2 1.8 11 6.5z" fill="${a}" opacity="0.75"/><path d="M14 17.5c5-0.5 9.5-3 11-6.5-4.2-.5-8.2 1.8-11 6.5z" fill="${a}" opacity="0.75"/></svg>`,
+            dot:       (c) => `<svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="4" fill="${c}"/></svg>`
+        };
+
+        const HOLIDAYS = [
+            {
+                id: 'natal',
+                name: 'Hari Raya Natal',
+                fixed: '12-25',
+                daysBefore: 7,
+                daysAfter: 3,
+                title: 'Selamat Hari Raya Natal',
+                message: 'Semoga damai, kehangatan, dan sukacita menyertai seluruh tim serta keluarga.',
+                badge: 'Natal',
+                theme: { bg: '#fff1f2', border: '#fecdd3', text: '#881337', sub: '#9f1239', badgeBg: '#e11d48', badgeText: '#ffffff', btnBg: '#ffffff', btnBorder: '#fda4af', btnText: '#9f1239' },
+                icon: () => HOLIDAY_SVGS.snowflake('#e11d48'),
+                particles: [
+                    { svg: () => HOLIDAY_SVGS.snowflake('#93c5fd'), anim: 'anim-fall', count: 10, size: [12, 20], dur: [11, 17], op: 0.68, drift: [-24, 24], rot: [120, 260] },
+                    { svg: () => HOLIDAY_SVGS.star('#f59e0b'), anim: 'anim-twinkle', count: 6, size: [10, 15], dur: [2.8, 4.4], op: 0.52, drift: [0, 0] }
+                ]
+            },
+            {
+                id: 'tahun_baru',
+                name: 'Tahun Baru Masehi',
+                fixed: '01-01',
+                daysBefore: 3,
+                daysAfter: 3,
+                title: 'Selamat Tahun Baru',
+                message: 'Terima kasih atas kolaborasi terbaik sepanjang tahun. Mari capai target lebih tinggi bersama!',
+                badge: 'Tahun Baru',
+                theme: { bg: '#eef2ff', border: '#c7d2fe', text: '#312e81', sub: '#4338ca', badgeBg: '#4f46e5', badgeText: '#ffffff', btnBg: '#ffffff', btnBorder: '#a5b4fc', btnText: '#4338ca' },
+                icon: () => HOLIDAY_SVGS.star('#4f46e5'),
+                particles: [
+                    { svg: () => HOLIDAY_SVGS.star('#fbbf24'), anim: 'anim-twinkle', count: 8, size: [11, 17], dur: [2.6, 4.2], op: 0.72, drift: [0, 0] },
+                    { svg: () => HOLIDAY_SVGS.dot('#818cf8'), anim: 'anim-bloom', count: 6, size: [8, 13], dur: [10, 14], op: 0.55, drift: [-22, 22] },
+                    { svg: () => HOLIDAY_SVGS.dot('#34d399'), anim: 'anim-fall', count: 5, size: [7, 11], dur: [9, 13], op: 0.52, drift: [-20, 20], rot: [0, 180] }
+                ]
+            },
+            {
+                id: 'imlek',
+                name: 'Tahun Baru Imlek',
+                movableKey: 'imlek',
+                daysBefore: 3,
+                daysAfter: 3,
+                title: 'Selamat Tahun Baru Imlek',
+                message: 'Gong Xi Fa Cai. Semoga membawa keberuntungan, kesehatan, dan kelancaran di tahun yang baru.',
+                badge: 'Imlek',
+                theme: { bg: '#fef2f2', border: '#fca5a5', text: '#7f1d1d', sub: '#991b1b', badgeBg: '#dc2626', badgeText: '#fef08a', btnBg: '#ffffff', btnBorder: '#fca5a5', btnText: '#991b1b' },
+                icon: () => HOLIDAY_SVGS.lantern('#dc2626', '#d97706'),
+                particles: [
+                    { svg: () => HOLIDAY_SVGS.lantern('#ef4444', '#f59e0b'), anim: 'anim-sway', count: 6, size: [18, 25], dur: [4.2, 5.8], op: 0.68, drift: [8, 14], topRange: [0, 8] },
+                    { svg: () => HOLIDAY_SVGS.petal('#fda4af'), anim: 'anim-fall', count: 9, size: [10, 15], dur: [10, 15], op: 0.58, drift: [-26, 26], rot: [120, 280] }
+                ]
+            },
+            {
+                id: 'nyepi',
+                name: 'Hari Raya Nyepi',
+                movableKey: 'nyepi',
+                daysBefore: 1,
+                daysAfter: 1,
+                title: 'Selamat Hari Raya Nyepi',
+                message: 'Rahajeng Rahina Nyepi. Semoga kedamaian dan ketenangan menyertai langkah kita bersama.',
+                badge: 'Nyepi',
+                theme: { bg: '#f1f5f9', border: '#cbd5e1', text: '#0f172a', sub: '#334155', badgeBg: '#334155', badgeText: '#e2e8f0', btnBg: '#ffffff', btnBorder: '#cbd5e1', btnText: '#334155' },
+                icon: () => HOLIDAY_SVGS.crescent('#475569'),
+                particles: [
+                    { svg: () => HOLIDAY_SVGS.star('#94a3b8'), anim: 'anim-twinkle', count: 9, size: [9, 14], dur: [3.8, 5.5], op: 0.42, drift: [0, 0] },
+                    { svg: () => HOLIDAY_SVGS.dot('#cbd5e1'), anim: 'anim-twinkle', count: 5, size: [6, 9], dur: [4.2, 6.2], op: 0.35, drift: [0, 0] }
+                ]
+            },
+            {
+                id: 'idulfitri',
+                name: 'Hari Raya Idulfitri',
+                movableKey: 'idulfitri',
+                daysBefore: 3,
+                daysAfter: 4,
+                title: 'Selamat Hari Raya Idulfitri',
+                message: 'Taqabbalallahu minna wa minkum. Mohon maaf lahir dan batin, semoga penuh berkah untuk semua.',
+                badge: 'Idulfitri',
+                theme: { bg: '#ecfdf5', border: '#a7f3d0', text: '#064e3b', sub: '#047857', badgeBg: '#059669', badgeText: '#ffffff', btnBg: '#ffffff', btnBorder: '#6ee7b7', btnText: '#047857' },
+                icon: () => HOLIDAY_SVGS.ketupat('#10b981', '#047857'),
+                particles: [
+                    { svg: () => HOLIDAY_SVGS.ketupat('#34d399', '#059669'), anim: 'anim-sway', count: 6, size: [18, 24], dur: [4.4, 6.0], op: 0.62, drift: [8, 12], topRange: [0, 10] },
+                    { svg: () => HOLIDAY_SVGS.star('#fbbf24'), anim: 'anim-twinkle', count: 8, size: [10, 15], dur: [3.0, 4.5], op: 0.52, drift: [0, 0] }
+                ]
+            },
+            {
+                id: 'waisak',
+                name: 'Hari Raya Waisak',
+                movableKey: 'waisak',
+                daysBefore: 2,
+                daysAfter: 2,
+                title: 'Selamat Hari Raya Waisak',
+                message: 'Semoga cahaya kebijaksanaan dan kedamaian senantiasa menyertai seluruh insan.',
+                badge: 'Waisak',
+                theme: { bg: '#fffbeb', border: '#fde68a', text: '#78350f', sub: '#92400e', badgeBg: '#d97706', badgeText: '#ffffff', btnBg: '#ffffff', btnBorder: '#fcd34d', btnText: '#92400e' },
+                icon: () => HOLIDAY_SVGS.lotus('#fb7185', '#f59e0b'),
+                particles: [
+                    { svg: () => HOLIDAY_SVGS.lotus('#fda4af', '#fbbf24'), anim: 'anim-lotus', count: 7, size: [18, 26], dur: [5.0, 7.0], op: 0.62, drift: [6, 12] },
+                    { svg: () => HOLIDAY_SVGS.dot('#fcd34d'), anim: 'anim-bloom', count: 7, size: [8, 13], dur: [11, 15], op: 0.52, drift: [-16, 16] }
+                ]
+            },
+            {
+                id: 'iduladha',
+                name: 'Hari Raya Iduladha',
+                movableKey: 'iduladha',
+                daysBefore: 2,
+                daysAfter: 2,
+                title: 'Selamat Hari Raya Iduladha',
+                message: 'Semoga makna keikhlasan dan kepedulian membawa keberkahan bagi kita semua.',
+                badge: 'Iduladha',
+                theme: { bg: '#f0f9ff', border: '#bae6fd', text: '#0c4a6e', sub: '#0369a1', badgeBg: '#0284c7', badgeText: '#ffffff', btnBg: '#ffffff', btnBorder: '#7dd3fc', btnText: '#0369a1' },
+                icon: () => HOLIDAY_SVGS.crescent('#0284c7'),
+                particles: [
+                    { svg: () => HOLIDAY_SVGS.crescent('#38bdf8'), anim: 'anim-twinkle', count: 5, size: [13, 19], dur: [3.6, 5.2], op: 0.52, drift: [0, 0] },
+                    { svg: () => HOLIDAY_SVGS.star('#fbbf24'), anim: 'anim-twinkle', count: 7, size: [9, 14], dur: [3.0, 4.6], op: 0.48, drift: [0, 0] },
+                    { svg: () => HOLIDAY_SVGS.ketupat('#34d399', '#0284c7'), anim: 'anim-sway', count: 4, size: [16, 22], dur: [4.8, 6.2], op: 0.48, drift: [6, 10], topRange: [0, 8] }
+                ]
+            }
+        ];
+
+        const holidayState = { active: null, year: new Date().getFullYear(), particlesEnabled: true, previewMode: false, overrides: null };
+
+        function safeStorageGet(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }
+        function safeStorageSet(k, v) { try { localStorage.setItem(k, v); } catch (_) { /* abaikan jika iframe memblokir */ } }
+
+        function getHolidayDismissKey(id, year) { return `holidayBannerDismissed_${id}_${year}`; }
+        function getHolidayParticlesKey(id, year) { return `holidayParticlesOff_${id}_${year}`; }
+
+        function resolveMovableDate(key, year, overrides) {
+            let raw = null;
+            if (overrides && typeof overrides === 'object') {
+                if (overrides[year] && overrides[year][key]) raw = overrides[year][key];
+                else if (typeof overrides[key] === 'string') raw = overrides[key];
+            }
+            if (!raw && HOLIDAY_DEFAULT_MOVABLE[year]) raw = HOLIDAY_DEFAULT_MOVABLE[year][key];
+            if (!raw) return null;
+            return parseYMD(String(raw).trim());
+        }
+
+        function detectActiveHoliday(refDate, overrides) {
+            const today = new Date(refDate.getFullYear(), refDate.getMonth(), refDate.getDate());
+            const y = today.getFullYear();
+            const checkYears = [y - 1, y, y + 1];
+            const msDay = 86400000;
+            let best = null;
+
+            HOLIDAYS.forEach(h => {
+                checkYears.forEach(yr => {
+                    let target = null;
+                    if (h.fixed) {
+                        const [mm, dd] = h.fixed.split('-').map(Number);
+                        target = new Date(yr, mm - 1, dd);
+                    } else if (h.movableKey) {
+                        target = resolveMovableDate(h.movableKey, yr, overrides);
+                    }
+                    if (!target) return;
+                    const diffDays = Math.round((today.getTime() - target.getTime()) / msDay);
+                    if (diffDays >= -h.daysBefore && diffDays <= h.daysAfter) {
+                        const dist = Math.abs(diffDays);
+                        if (!best || dist < best.dist) {
+                            best = { holiday: h, year: yr, dist };
+                        }
+                    }
+                });
+            });
+            return best;
+        }
+
+        function renderHolidayParticles(holiday) {
+            const host = document.getElementById('holidayParticles');
+            if (!host) return;
+            host.innerHTML = '';
+            if (!holiday || !holidayState.particlesEnabled || prefersReducedMotion()) return;
+
+            const rand = (min, max) => min + Math.random() * (max - min);
+            const frag = document.createDocumentFragment();
+
+            (holiday.particles || []).forEach(group => {
+                for (let i = 0; i < group.count; i++) {
+                    const el = document.createElement('span');
+                    el.className = `holiday-particle ${group.anim}`;
+                    const size = Math.round(rand(group.size[0], group.size[1]));
+                    el.style.width = size + 'px';
+                    el.style.height = 'auto';
+                    el.style.display = 'inline-flex';
+                    el.style.left = group.anim === 'anim-sway'
+                        ? ((i + 0.5) * (92 / group.count) + rand(-2.5, 2.5)).toFixed(1) + '%'
+                        : rand(2, 95).toFixed(1) + '%';
+
+                    if (group.anim === 'anim-sway') {
+                        const tMin = group.topRange ? group.topRange[0] : 0;
+                        const tMax = group.topRange ? group.topRange[1] : 10;
+                        el.style.top = rand(tMin, tMax).toFixed(0) + 'px';
+                    } else if (group.anim === 'anim-twinkle' || group.anim === 'anim-lotus') {
+                        el.style.top = rand(4, 88).toFixed(1) + '%';
+                    }
+
+                    el.style.setProperty('--p-op', (group.op || 0.6).toFixed(2));
+                    el.style.setProperty('--p-dur', rand(group.dur[0], group.dur[1]).toFixed(2) + 's');
+                    el.style.setProperty('--p-delay', (-rand(0, group.dur[1] * 0.85)).toFixed(2) + 's');
+                    el.style.setProperty('--p-drift', rand(group.drift[0], group.drift[1]).toFixed(0) + 'px');
+                    if (group.rot) {
+                        el.style.setProperty('--p-rot', rand(group.rot[0], group.rot[1]).toFixed(0) + 'deg');
+                    }
+
+                    el.innerHTML = group.svg();
+                    frag.appendChild(el);
+                }
+            });
+
+            host.appendChild(frag);
+        }
+
+        function renderHolidayBanner(holiday, year) {
+            const banner = document.getElementById('holidayBanner');
+            if (!banner) return;
+            if (!holiday) {
+                banner.classList.add('hidden');
+                banner.innerHTML = '';
+                return;
+            }
+
+            const t = holiday.theme;
+            const titleText = holiday.id === 'tahun_baru' ? `${holiday.title} ${year}` : holiday.title;
+            const toggleLabel = holidayState.particlesEnabled ? 'Matikan Efek' : 'Aktifkan Efek';
+            const iconSvg = holiday.icon ? holiday.icon() : '';
+
+            banner.style.backgroundColor = t.bg;
+            banner.style.borderColor = t.border;
+            banner.style.color = t.text;
+            banner.classList.remove('hidden');
+
+            banner.innerHTML = `
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex items-start sm:items-center gap-3 min-w-0">
+                        <div class="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style="background:${t.btnBg};border:1px solid ${t.border}">
+                            <span class="w-5 h-5 inline-flex items-center justify-center">${iconSvg}</span>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider" style="background:${t.badgeBg};color:${t.badgeText}">${escapeHtml(holiday.badge)}</span>
+                                <h2 class="text-sm font-bold leading-snug" style="color:${t.text}">${escapeHtml(titleText)}</h2>
+                            </div>
+                            <p class="text-xs mt-0.5 leading-relaxed" style="color:${t.sub}">${escapeHtml(holiday.message)}</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 flex-shrink-0 self-end sm:self-center">
+                        <button type="button" id="holidayToggleBtn" onclick="toggleHolidayParticles()"
+                                aria-pressed="${holidayState.particlesEnabled}"
+                                class="px-3 py-1.5 rounded-xl text-[11px] font-semibold transition-colors whitespace-nowrap"
+                                style="background:${t.btnBg};border:1px solid ${t.btnBorder};color:${t.btnText}">
+                            ${toggleLabel}
+                        </button>
+                        <button type="button" onclick="dismissHolidayBanner()" aria-label="Tutup banner hari raya"
+                                class="w-8 h-8 rounded-xl flex items-center justify-center transition-colors"
+                                style="background:${t.btnBg};border:1px solid ${t.btnBorder};color:${t.btnText}">
+                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function toggleHolidayParticles() {
+            if (!holidayState.active) return;
+            holidayState.particlesEnabled = !holidayState.particlesEnabled;
+            if (!holidayState.previewMode) {
+                safeStorageSet(
+                    getHolidayParticlesKey(holidayState.active.id, holidayState.year),
+                    holidayState.particlesEnabled ? '0' : '1'
+                );
+            }
+            renderHolidayParticles(holidayState.active);
+            const btn = document.getElementById('holidayToggleBtn');
+            if (btn) {
+                btn.textContent = holidayState.particlesEnabled ? 'Matikan Efek' : 'Aktifkan Efek';
+                btn.setAttribute('aria-pressed', String(holidayState.particlesEnabled));
+            }
+        }
+
+        function dismissHolidayBanner() {
+            if (!holidayState.active) return;
+            if (!holidayState.previewMode) {
+                safeStorageSet(getHolidayDismissKey(holidayState.active.id, holidayState.year), '1');
+            }
+            holidayState.particlesEnabled = false;
+            renderHolidayParticles(null);
+            renderHolidayBanner(null);
+        }
+
+        function applyHolidayTheme(overrides, forcedId) {
+            if (overrides !== undefined) holidayState.overrides = overrides;
+
+            let paramHoliday = null;
+            try {
+                paramHoliday = new URLSearchParams(window.location.search).get('holiday');
+            } catch (_) { /* abaikan */ }
+
+            const targetId = forcedId !== undefined ? forcedId : paramHoliday;
+            if (targetId === 'none') {
+                holidayState.active = null;
+                holidayState.previewMode = false;
+                renderHolidayBanner(null);
+                renderHolidayParticles(null);
+                return;
+            }
+
+            if (targetId) {
+                const found = HOLIDAYS.find(h => h.id === String(targetId).trim().toLowerCase());
+                if (found) {
+                    holidayState.active = found;
+                    holidayState.year = new Date().getFullYear() + (found.id === 'tahun_baru' && new Date().getMonth() === 11 ? 1 : 0);
+                    holidayState.previewMode = true;
+                    holidayState.particlesEnabled = true;
+                    renderHolidayBanner(found, holidayState.year);
+                    renderHolidayParticles(found);
+                    return;
+                }
+            }
+
+            const detected = detectActiveHoliday(new Date(), holidayState.overrides);
+            holidayState.previewMode = false;
+            if (!detected) {
+                holidayState.active = null;
+                renderHolidayBanner(null);
+                renderHolidayParticles(null);
+                return;
+            }
+
+            const { holiday, year } = detected;
+            holidayState.active = holiday;
+            holidayState.year = year;
+
+            if (safeStorageGet(getHolidayDismissKey(holiday.id, year)) === '1') {
+                holidayState.particlesEnabled = false;
+                renderHolidayBanner(null);
+                renderHolidayParticles(null);
+                return;
+            }
+
+            holidayState.particlesEnabled = safeStorageGet(getHolidayParticlesKey(holiday.id, year)) !== '1';
+            renderHolidayBanner(holiday, year);
+            renderHolidayParticles(holiday);
+        }
+
+        // Helper pratinjau cepat lewat Console browser:
+        // Contoh: previewHoliday('imlek'), previewHoliday('nyepi'), previewHoliday('none')
+        window.previewHoliday = (id) => applyHolidayTheme(holidayState.overrides, id || 'none');
+
+        /* ==========================================================
             AMBIL DATA DARI SERVER & WAKTU UPDATE
         ========================================================== */
         function showLoading(title, text) {
@@ -1800,6 +2243,10 @@
             allData.sla3 = parseMatrixToObjects(res.sla3).map(row => { row['Tanggal'] = fixTimezone(row['Tanggal']); return row; });
             allData.sla4 = parseMatrixToObjects(res.sla4).map(row => { row['Tanggal'] = fixTimezone(row['Tanggal']); return row; });
             allData.progres = parseMatrixToObjects(res.progres).map(row => { row['Tanggal_Bayar_Saja'] = fixTimezone(row['Tanggal_Bayar_Saja']); return row; });
+
+            if (res.holidayDates) {
+                applyHolidayTheme(res.holidayDates);
+            }
 
             const hasPeta = Array.isArray(res.petaRingkasan) && res.petaRingkasan.length > 1;
             if (hasPeta) {
@@ -2059,7 +2506,7 @@
             document.getElementById('regionChartHost').style.height = Math.max(320, sorted.length * 30) + 'px';
 
             const titleEl = document.getElementById('regionChartTitle');
-            const svgTrophy = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-amber-500"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55-.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>`;
+            const svgTrophy = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-amber-500"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55-.47.98-.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>`;
             if (titleEl) {
                 titleEl.innerHTML = isAllRegion ? `${svgTrophy} Top Kinerja Region` : `${svgTrophy} Top Kinerja KP - Region ${escapeHtml(selectedRegion)}`;
             }
@@ -2856,8 +3303,8 @@
             document.getElementById('trenTitle').innerHTML = `${svgChartProg} ${escapeHtml(titleText)}`;
 
             let lineCol = '#f43f5e', bgCol = 'rgba(244, 63, 94, 0.1)';
-            if (currentBillingType === 'postpaid') { lineCol = '#8b5cf6'; bgCol = 'rgba(139, 92, 246, 0.1)'; }
-            else if (currentBillingType === 'all') { lineCol = '#0ea5e9'; bgCol = 'rgba(14, 165, 233, 0.1)'; }
+            if (currentBillingType === 'postpaid') { lineCol = '#8b5cf6', bgCol = 'rgba(139, 92, 246, 0.1)'; }
+            else if (currentBillingType === 'all') { lineCol = '#0ea5e9', bgCol = 'rgba(14, 165, 233, 0.1)'; }
 
             progresTrenChartInst = upsertChart(progresTrenChartInst, document.getElementById('progresTrenChart'), {
                 type: 'line',
@@ -2872,6 +3319,7 @@
         }
 
         window.onload = () => {
+            applyHolidayTheme();
             loadAllData();
         };
     </script>
