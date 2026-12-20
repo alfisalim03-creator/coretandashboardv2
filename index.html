@@ -20,7 +20,7 @@
 /* progres-map.js: modul Peta Tunggakan Aktif untuk tab Progres Tagihan
    Butuh: Leaflet 1.9.4, leaflet.markercluster 1.5.3 (dimuat lewat ensureLeaflet), Tailwind.
    API: ProgresMap.mount(sel,{webAppUrl}) / setData(rows) / setProgresData(rows)
-        / setFilter({tipe,periode,region}) / setLoading(bool) / resetKp() / clearCache() / onShow() */
+        / setFilter({tipe,periode,tahun,region}) / setLoading(bool) / resetKp() / clearCache() / onShow() */
 (function (g) {
   'use strict';
   const LAT = [-11.2, 6.2], LNG = [94.8, 141.2];
@@ -30,7 +30,7 @@
   const GEO_MAX_ITEMS = 30;
 
   const S = { root: null, map: null, layer: null, boundaryLayer: null, box: null, cfg: {}, data: [], progresData: [], ver: 0,
-    f: { tipe: 'prepaid', periode: 'ALL', region: 'ALL' }, kp: 'ALL', kab: 'ALL', lastRankKp: null, mode: 'ringkasan',
+    f: { tipe: 'prepaid', periode: 'ALL', tahun: 'ALL', region: 'ALL' }, kp: 'ALL', kab: 'ALL', lastRankKp: null, mode: 'ringkasan',
     cache: {}, geoCache: {}, kabBounds: null, token: 0, abort: null, sig: '', fs: false, pts: [], timer: 0, hintT: 0, touch: false,
     ready: false, loading: false, _kabVer: -1, _hasKab: false };
 
@@ -421,13 +421,20 @@
   }
 
   /* ---------- data ---------- */
+  function matchPeriode(rowPeriode) {
+    const p = String(rowPeriode || '').trim();
+    if (S.f.periode !== 'ALL') return p.toLowerCase() === String(S.f.periode).trim().toLowerCase();
+    if (S.f.tahun && S.f.tahun !== 'ALL') return p.endsWith(' ' + String(S.f.tahun));
+    return true;
+  }
+
   function rows(skipKp, skipKab) {
-    const { tipe, periode, region } = S.f;
+    const { tipe, region } = S.f;
     const filterByKabCol = !skipKab && S.kp !== 'ALL' && S.kab !== 'ALL' && hasKabColumnInGrid();
     return S.data.filter((r) => {
       const t = up(r.Tipe_Layanan);
       if (tipe === 'all' ? (t !== 'PREPAID' && t !== 'POSTPAID') : t !== up(tipe)) return false;
-      if (periode !== 'ALL' && String(r.Periode || '').trim() !== String(periode).trim()) return false;
+      if (!matchPeriode(r.Periode)) return false;
       if (region !== 'ALL' && up(r.Region) !== up(region)) return false;
       if (!skipKp && S.kp !== 'ALL' && up(r.KP) !== up(S.kp)) return false;
       if (filterByKabCol && normalizeKabKey(getKabName(r)) !== normalizeKabKey(S.kab)) return false;
@@ -436,11 +443,11 @@
   }
 
   function kabRowsForSelectedKp() {
-    const { tipe, periode, region } = S.f;
+    const { tipe, region } = S.f;
     return S.progresData.filter((r) => {
       const t = up(r.Tipe_Layanan);
       if (tipe === 'all' ? (t !== 'PREPAID' && t !== 'POSTPAID') : t !== up(tipe)) return false;
-      if (periode !== 'ALL' && String(r.Periode || '').trim() !== String(periode).trim()) return false;
+      if (!matchPeriode(r.Periode)) return false;
       if (region !== 'ALL' && up(r.Region) !== up(region)) return false;
       if (up(r.KP) !== up(S.kp)) return false;
       const st = up(r.Status);
@@ -651,8 +658,9 @@
     animStat(R('sKp'), kps.size, false);
     animStat(R('sRp'), rpv, true);
     const t = S.f; const reg = t.region === 'ALL' ? 'Semua region' : t.region;
+    const perLabel = t.periode !== 'ALL' ? t.periode : (t.tahun && t.tahun !== 'ALL' ? 'Tahun ' + t.tahun : 'Semua periode');
     const extra = S.kp !== 'ALL' ? (S.kab !== 'ALL' ? ` · ${S.kp} (${S.kab})` : ` · ${S.kp}`) : '';
-    R('ctx').textContent = `${TIPE[t.tipe] || t.tipe} · ${t.periode === 'ALL' ? 'Semua periode' : t.periode} · ${reg}${extra}`;
+    R('ctx').textContent = `${TIPE[t.tipe] || t.tipe} · ${perLabel} · ${reg}${extra}`;
     return plg;
   }
 
@@ -752,6 +760,9 @@
     if (pl.truncated) notice(`Menampilkan ${num(pl.rows.length)} dari ${num(pl.totalMatched)} pelanggan. Pilih KP yang lebih spesifik agar semua titik tampil.`);
 
     let pinList = pl.rows || [];
+    if (S.f.periode === 'ALL' && S.f.tahun && S.f.tahun !== 'ALL') {
+      pinList = pinList.filter((r) => matchPeriode(r && r[3]));
+    }
     if (S.kp !== 'ALL' && S.kab !== 'ALL') {
       const targetKab = normalizeKabKey(S.kab);
       const hasExplicitKab = pinList.some((r) => r && r[8] != null && String(r[8]).trim() !== '');
@@ -792,7 +803,7 @@
   async function render(force) {
     if (!S.map || !S.ready) return;
     if (!vis()) { S.sig = ''; return; }
-    const sig = [S.f.tipe, S.f.periode, S.f.region, S.kp, S.kab, S.mode, S.ver].join('|');
+    const sig = [S.f.tipe, S.f.periode, S.f.tahun || 'ALL', S.f.region, S.kp, S.kab, S.mode, S.ver].join('|');
     if (sig === S.sig && !force) return;
     S.sig = sig;
     const my = ++S.token;
@@ -805,7 +816,7 @@
     const all = rows(true, true);
     paintKpSelect(all);
     const selectedKabObj = paintRank(all);
-    S.sig = [S.f.tipe, S.f.periode, S.f.region, S.kp, S.kab, S.mode, S.ver].join('|');
+    S.sig = [S.f.tipe, S.f.periode, S.f.tahun || 'ALL', S.f.region, S.kp, S.kab, S.mode, S.ver].join('|');
     const cur = rows();
     paintStats(cur, selectedKabObj); paintAct(); paintSeg(); paintLegend();
 
@@ -990,68 +1001,13 @@
             font-variant-numeric: tabular-nums;
         }
 
-        /* ==========================================================
-           SISTEM ANIMASI 7 HARI RAYA INDONESIA (GPU-LIGHT & NON-BLOCKING)
-        ========================================================== */
-        #holidayParticles {
-            position: fixed;
-            inset: 0;
-            pointer-events: none;
-            z-index: 40;
-            overflow: hidden;
-        }
-        .holiday-particle {
-            position: absolute;
-            top: -40px;
-            user-select: none;
-            pointer-events: none;
-            will-change: transform, opacity;
-        }
-        @keyframes anim-fall {
-            0%   { transform: translate3d(0, -30px, 0) rotate(0deg); opacity: 0; }
-            12%  { opacity: var(--p-op, 0.72); }
-            88%  { opacity: var(--p-op, 0.72); }
-            100% { transform: translate3d(var(--p-drift, 24px), 106vh, 0) rotate(var(--p-rot, 240deg)); opacity: 0; }
-        }
-        @keyframes anim-sway {
-            0%, 100% { transform: translate3d(0, 0, 0) rotate(-6deg); }
-            50%      { transform: translate3d(var(--p-drift, 12px), 10px, 0) rotate(6deg); }
-        }
-        @keyframes anim-twinkle {
-            0%, 100% { transform: scale(0.82) rotate(0deg); opacity: 0.25; }
-            50%      { transform: scale(1.18) rotate(12deg); opacity: var(--p-op, 0.85); }
-        }
-        @keyframes anim-bloom {
-            0%   { transform: translate3d(0, 102vh, 0) scale(0.65) rotate(0deg); opacity: 0; }
-            15%  { opacity: var(--p-op, 0.78); }
-            85%  { opacity: var(--p-op, 0.78); }
-            100% { transform: translate3d(var(--p-drift, -20px), -40px, 0) scale(1.12) rotate(180deg); opacity: 0; }
-        }
-        @keyframes anim-lotus {
-            0%, 100% { transform: translate3d(0, 0, 0) scale(0.95) rotate(-4deg); opacity: 0.55; }
-            50%      { transform: translate3d(var(--p-drift, 10px), -14px, 0) scale(1.08) rotate(4deg); opacity: var(--p-op, 0.88); }
-        }
-        .anim-fall    { animation: anim-fall var(--p-dur, 11s) linear var(--p-delay, 0s) infinite; }
-        .anim-sway    { animation: anim-sway var(--p-dur, 4.5s) ease-in-out var(--p-delay, 0s) infinite; }
-        .anim-twinkle { animation: anim-twinkle var(--p-dur, 3.2s) ease-in-out var(--p-delay, 0s) infinite; }
-        .anim-bloom   { animation: anim-bloom var(--p-dur, 12s) ease-out var(--p-delay, 0s) infinite; }
-        .anim-lotus   { animation: anim-lotus var(--p-dur, 5.5s) ease-in-out var(--p-delay, 0s) infinite; }
-
-        @keyframes holidayBannerSlide {
-            from { opacity: 0; transform: translateY(-8px); }
-            to   { opacity: 1; transform: translateY(0); }
-        }
-        #holidayBanner {
-            animation: holidayBannerSlide 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-        }
-
         @media (prefers-reduced-motion: reduce) {
             #dashboardWrapper { transition: none; }
             .animate-row { animation: none; opacity: 1; }
             .mom-accordion-grid { transition: none; }
-            #holidayParticles { display: none !important; }
-            #holidayBanner { animation: none; }
         }
+
+        select:disabled { opacity: 0.6; cursor: not-allowed; }
 
         input[type="date"] { position: relative; cursor: pointer; }
         input[type="date"]::-webkit-calendar-picker-indicator {
@@ -1062,9 +1018,6 @@
     </style>
 </head>
 <body class="p-3 sm:p-6 text-slate-800">
-
-    <!-- PARTIKEL ANIMASI HARI RAYA (TIDAK MENGHALANGI KLIK) -->
-    <div id="holidayParticles" aria-hidden="true"></div>
 
     <!-- LOADING OVERLAY UTAMA -->
     <div id="loadingOverlay" class="fixed inset-0 bg-white/80 backdrop-blur-sm z-50 flex flex-col items-center justify-start pt-16 sm:pt-20 transition-opacity duration-300">
@@ -1079,9 +1032,6 @@
 
     <!-- WRAPPER DASHBOARD PROPORSIONAL -->
     <div id="dashboardWrapper" class="w-full max-w-[1440px] mx-auto space-y-4 sm:space-y-6 px-2 sm:px-6">
-
-        <!-- BANNER UCAPAN HARI RAYA OTOMATIS -->
-        <div id="holidayBanner" class="hidden rounded-2xl shadow-sm border px-4 py-3 sm:px-5 sm:py-3.5 transition-all"></div>
 
         <!-- HEADER & BADGE WAKTU UPDATE -->
         <div class="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 border-b border-slate-200 pb-4">
@@ -1127,7 +1077,7 @@
                 <div class="flex items-center justify-between">
                     <div>
                         <h3 class="text-sm font-bold text-slate-700">Filter Pencapaian</h3>
-                        <p class="text-[11px] text-slate-400">Pilih periode, region, & rentang tgl spesifik</p>
+                        <p class="text-[11px] text-slate-400">Pilih tahun, bulan, region, & rentang tgl spesifik</p>
                     </div>
                     <button onclick="resetFilter()" class="px-3 py-1.5 bg-rose-50 text-rose-600 border border-rose-200 text-xs font-semibold rounded-xl hover:bg-rose-100 transition-colors shadow-sm flex items-center gap-1.5">
                         <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
@@ -1136,18 +1086,25 @@
                         Reset Filter
                     </button>
                 </div>
-                <div class="flex flex-wrap items-center gap-2.5 pt-2 border-t border-slate-100">
-                    <select id="filterPeriodeSla" onchange="onPeriodChangeSla()" class="px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 bg-slate-50 font-semibold text-slate-700">
-                        <option value="ALL">Semua Periode</option>
-                    </select>
-                    <select id="filterRegion" onchange="applyFilter()" class="px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 bg-slate-50 font-semibold text-slate-700">
-                        <option value="ALL">Semua Region</option>
-                    </select>
-                    <div class="flex items-center gap-2 bg-white border border-slate-200 px-3.5 py-1.5 rounded-xl shadow-sm focus-within:border-indigo-500 focus-within:ring-1 focus-within:ring-indigo-500 transition-all">
-                        <span class="text-xs font-semibold text-slate-500 whitespace-nowrap">📅 Rentang:</span>
-                        <input type="date" id="startDate" onclick="try{this.showPicker();}catch(e){}" onchange="applyFilter()" class="text-sm bg-transparent border-none focus:outline-none focus:ring-0 text-slate-700 cursor-pointer font-medium w-[110px] sm:w-[120px]">
-                        <span class="text-slate-300">|</span>
-                        <input type="date" id="endDate" onclick="try{this.showPicker();}catch(e){}" onchange="applyFilter()" class="text-sm bg-transparent border-none focus:outline-none focus:ring-0 text-slate-700 cursor-pointer font-medium w-[110px] sm:w-[120px]">
+                <div class="space-y-2.5 pt-2 border-t border-slate-100">
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <select id="filterTahunSla" onchange="onYearChangeSla()" aria-label="Filter Tahun" class="px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 bg-slate-50 font-semibold text-slate-700">
+                            <option value="ALL">Semua Tahun</option>
+                        </select>
+                        <select id="filterBulanSla" onchange="onMonthChangeSla()" aria-label="Filter Bulan" disabled class="px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 bg-slate-50 font-semibold text-slate-700 disabled:opacity-60 disabled:cursor-not-allowed">
+                            <option value="ALL">Semua Bulan</option>
+                        </select>
+                        <select id="filterRegion" onchange="applyFilter()" class="px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 bg-slate-50 font-semibold text-slate-700">
+                            <option value="ALL">Semua Region</option>
+                        </select>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <div class="flex items-center gap-2 bg-white border border-slate-200 px-3.5 py-1.5 rounded-xl shadow-sm focus-within:border-indigo-500 focus-within:ring-1 focus-within:ring-indigo-500 transition-all">
+                            <span class="text-xs font-semibold text-slate-500 whitespace-nowrap">📅 Rentang:</span>
+                            <input type="date" id="startDate" onclick="try{this.showPicker();}catch(e){}" onchange="applyFilter()" class="text-sm bg-transparent border-none focus:outline-none focus:ring-0 text-slate-700 cursor-pointer font-medium w-[110px] sm:w-[120px]">
+                            <span class="text-slate-300">|</span>
+                            <input type="date" id="endDate" onclick="try{this.showPicker();}catch(e){}" onchange="applyFilter()" class="text-sm bg-transparent border-none focus:outline-none focus:ring-0 text-slate-700 cursor-pointer font-medium w-[110px] sm:w-[120px]">
+                        </div>
                     </div>
                 </div>
             </div>
@@ -1195,7 +1152,7 @@
                 <!-- KARTU ATAS: Top Kinerja Region -->
                 <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-100 flex flex-col">
                     <h3 id="regionChartTitle" class="text-sm font-semibold text-slate-700 mb-4 flex items-center gap-2">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-amber-500"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55-.47.98-.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-amber-500"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55-.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
                         Top Kinerja Region
                     </h3>
                     <div class="overflow-y-auto table-scroll" style="max-height: 420px;">
@@ -1230,7 +1187,8 @@
                 </div>
             </div>
         </div>
-<!-- WADAH 2: PROGRES TAGIHAN -->
+
+        <!-- WADAH 2: PROGRES TAGIHAN -->
         <div id="progresContainer" class="hidden space-y-4 sm:space-y-6 pb-8">
             <div class="flex flex-col items-center justify-center">
                 <div class="bg-slate-100 p-1.5 rounded-xl inline-flex w-full sm:w-auto overflow-x-auto text-sm font-semibold shadow-inner border border-slate-200 hide-scrollbar">
@@ -1244,7 +1202,7 @@
                 <div class="flex items-center justify-between">
                     <div>
                         <h3 class="text-sm font-bold text-slate-700">Filter Pencapaian</h3>
-                        <p class="text-[11px] text-slate-400">Pilih periode, region, & rentang tgl spesifik</p>
+                        <p class="text-[11px] text-slate-400">Pilih tahun, bulan, region, & rentang tgl spesifik</p>
                     </div>
                     <button onclick="resetProgresFilter()" class="px-3 py-1.5 bg-rose-50 text-rose-600 border border-rose-200 text-xs font-semibold rounded-xl hover:bg-rose-100 transition-colors shadow-sm flex items-center gap-1.5">
                         <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
@@ -1254,8 +1212,11 @@
                     </button>
                 </div>
                 <div class="flex flex-wrap items-center gap-2.5 pt-2 border-t border-slate-100">
-                    <select id="filterPeriode" onchange="onPeriodChange()" class="px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-rose-500 bg-slate-50 font-semibold text-slate-700">
-                        <option value="ALL">Semua Periode</option>
+                    <select id="filterTahun" onchange="onYearChange()" aria-label="Filter Tahun" class="px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-rose-500 bg-slate-50 font-semibold text-slate-700">
+                        <option value="ALL">Semua Tahun</option>
+                    </select>
+                    <select id="filterBulan" onchange="onMonthChange()" aria-label="Filter Bulan" disabled class="px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-rose-500 bg-slate-50 font-semibold text-slate-700 disabled:opacity-60 disabled:cursor-not-allowed">
+                        <option value="ALL">Semua Bulan</option>
                     </select>
                     <select id="progFilterRegion" onchange="applyProgresFilter()" class="px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-rose-500 bg-slate-50 font-semibold text-slate-700">
                         <option value="ALL">Semua Region</option>
@@ -1462,7 +1423,7 @@
             <!-- LEADERBOARD REGION -->
             <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
                 <h3 class="text-sm font-semibold text-slate-700 mb-4 flex items-center gap-2">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-amber-500"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55-.47.98-.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-amber-500"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55-.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
                     Leaderboard Region Tertinggi
                 </h3>
                 <div class="overflow-x-auto table-scroll">
@@ -1509,13 +1470,18 @@
         let lastMomBreakdownArgs = null;
 
         const filterState = {
-            prepaid: { periode: 'ALL', region: 'ALL', startDate: '', endDate: '' },
-            postpaid: { periode: 'ALL', region: 'ALL', startDate: '', endDate: '' },
-            all: { periode: 'ALL', region: 'ALL', startDate: '', endDate: '' }
+            prepaid: { tahun: 'ALL', bulan: 'ALL', region: 'ALL', startDate: '', endDate: '' },
+            postpaid: { tahun: 'ALL', bulan: 'ALL', region: 'ALL', startDate: '', endDate: '' },
+            all: { tahun: 'ALL', bulan: 'ALL', region: 'ALL', startDate: '', endDate: '' }
         };
 
         const bulanMap = { 'Januari': 1, 'Februari': 2, 'Maret': 3, 'April': 4, 'Mei': 5, 'Juni': 6, 'Juli': 7, 'Agustus': 8, 'September': 9, 'Oktober': 10, 'November': 11, 'Desember': 12 };
         const bulanNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+        const bulanShortMap = {
+            'Januari': 'Jan', 'Februari': 'Feb', 'Maret': 'Mar', 'April': 'Apr',
+            'Mei': 'Mei', 'Juni': 'Jun', 'Juli': 'Jul', 'Agustus': 'Agu',
+            'September': 'Sep', 'Oktober': 'Okt', 'November': 'Nov', 'Desember': 'Des'
+        };
 
         const FU_GROUPS = [
             { kw: 'tele',   rev: 'teleRev', plg: 'telePlg' },
@@ -1610,13 +1576,75 @@
 
         function parsePeriodeToDate(periodeStr) {
             if (!periodeStr) return new Date(0);
-            const parts = String(periodeStr).split(' ');
+            const parts = String(periodeStr).trim().split(/\s+/);
             if (parts.length === 2) {
-                const bulan = bulanMap[parts[0]] || 1;
-                const tahun = parseInt(parts[1]) || new Date().getFullYear();
+                const matchedBulan = bulanNames.find(b => b.toLowerCase() === parts[0].toLowerCase());
+                const bulan = matchedBulan ? bulanMap[matchedBulan] : 1;
+                const tahun = parseInt(parts[1], 10) || new Date().getFullYear();
                 return new Date(tahun, bulan - 1, 1);
             }
             return new Date(0);
+        }
+
+        function parsePeriodeParts(periodeStr) {
+            const clean = String(periodeStr || '').trim();
+            const m = /^([A-Za-z]+)\s+(\d{4})$/.exec(clean);
+            if (!m) return null;
+            const rawBulan = m[1];
+            const matchedBulan = bulanNames.find(b => b.toLowerCase() === rawBulan.toLowerCase()) || rawBulan;
+            return { bulan: matchedBulan, tahun: m[2], label: `${matchedBulan} ${m[2]}` };
+        }
+
+        function formatShortPeriode(periodeStr) {
+            const p = parsePeriodeParts(periodeStr);
+            if (!p) return String(periodeStr || '').trim();
+            const shortBulan = bulanShortMap[p.bulan] || p.bulan.slice(0, 3);
+            const shortTahun = p.tahun.slice(-2);
+            return `${shortBulan} ${shortTahun}`;
+        }
+
+        function getYearMonthMapFromPeriods(periods) {
+            const map = {};
+            periods.forEach(str => {
+                const p = parsePeriodeParts(str);
+                if (!p) return;
+                if (!map[p.tahun]) map[p.tahun] = new Set();
+                map[p.tahun].add(p.bulan);
+            });
+            return map;
+        }
+
+        function getSortedYears(ymMap) {
+            return Object.keys(ymMap).sort((a, b) => Number(b) - Number(a));
+        }
+
+        function getSortedMonths(ymMap, tahun) {
+            if (!ymMap[tahun]) return [];
+            return [...ymMap[tahun]].sort((a, b) => (bulanMap[a] || 99) - (bulanMap[b] || 99));
+        }
+
+        function getLatestYearMonth(rows) {
+            const periods = [...new Set(rows.map(r => String(r['Periode'] || '').trim()).filter(Boolean))]
+                .sort((a, b) => parsePeriodeToDate(b) - parsePeriodeToDate(a));
+            if (!periods.length) return { tahun: 'ALL', bulan: 'ALL' };
+            const p = parsePeriodeParts(periods[0]);
+            return p ? { tahun: p.tahun, bulan: p.bulan } : { tahun: 'ALL', bulan: 'ALL' };
+        }
+
+        function getLatestYearMonthSla(rows) {
+            const dates = rows.map(r => r['Tanggal']).filter(d => parseYMD(d)).sort();
+            if (!dates.length) return { tahun: 'ALL', bulan: 'ALL' };
+            const latestDt = parseYMD(dates[dates.length - 1]);
+            return { tahun: String(latestDt.getFullYear()), bulan: bulanNames[latestDt.getMonth()] };
+        }
+
+        function rowMatchesYearMonth(row, selectedYear, selectedMonth) {
+            if (selectedYear === 'ALL') return true;
+            const p = parsePeriodeParts(row['Periode']);
+            if (!p) return false;
+            if (p.tahun !== String(selectedYear)) return false;
+            if (selectedMonth === 'ALL') return true;
+            return p.bulan.toLowerCase() === String(selectedMonth).toLowerCase();
         }
 
         const formatRupiah = (angka) => {
@@ -1822,387 +1850,6 @@
         }
 
         /* ==========================================================
-            SISTEM ANIMASI 7 HARI RAYA INDONESIA
-        ========================================================== */
-        // Tanggal default hari raya bergerak (opsional dioverride otomatis oleh Apps Script lewat res.holidayDates)
-        // Verifikasi & sesuaikan kembali tiap tahun mengikuti SKB 3 Menteri terbaru.
-        const HOLIDAY_DEFAULT_MOVABLE = {
-            2026: {
-                imlek: '2026-02-17',
-                nyepi: '2026-03-19',
-                idulfitri: '2026-03-20',
-                waisak: '2026-05-31',
-                iduladha: '2026-05-27'
-            },
-            2027: {
-                imlek: '2027-02-06',
-                nyepi: '2027-03-09',
-                idulfitri: '2027-03-10',
-                waisak: '2027-05-20',
-                iduladha: '2027-05-17'
-            }
-        };
-
-        const HOLIDAY_SVGS = {
-            snowflake: (c) => `<svg viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round"><path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07"/><path d="M12 5l-2-2m2 2l2-2M12 19l-2 2m2-2l2 2M5 12l-2-2m2 2l-2 2M19 12l2-2m-2 2l2 2"/></svg>`,
-            star:      (c) => `<svg viewBox="0 0 24 24" fill="${c}"><path d="M12 2l2.3 6.9L21 12l-6.7 3.1L12 22l-2.3-6.9L3 12l6.7-3.1L12 2z"/></svg>`,
-            lantern:   (c, a) => `<svg viewBox="0 0 24 34" fill="none"><line x1="12" y1="0" x2="12" y2="6" stroke="${a}" stroke-width="1.5"/><rect x="8" y="6" width="8" height="2" rx="1" fill="${a}"/><ellipse cx="12" cy="16" rx="7" ry="8.5" fill="${c}" opacity="0.9"/><path d="M12 7.5v17M8.5 8.5c-2 4-2 11 0 15M15.5 8.5c2 4 2 11 0 15" stroke="${a}" stroke-width="0.9" opacity="0.7"/><rect x="8.5" y="24" width="7" height="2" rx="1" fill="${a}"/><line x1="12" y1="26" x2="12" y2="32" stroke="${a}" stroke-width="1.5"/></svg>`,
-            petal:     (c) => `<svg viewBox="0 0 24 24" fill="${c}" opacity="0.85"><path d="M12 2C7 7 5 12 7.5 17.5C9 20.5 11 22 12 22c1 0 3-1.5 4.5-4.5C19 12 17 7 12 2z"/></svg>`,
-            ketupat:   (c, a) => `<svg viewBox="0 0 24 32" fill="none"><line x1="12" y1="0" x2="12" y2="5" stroke="${a}" stroke-width="1.2"/><path d="M12 5L20 14L12 23L4 14Z" fill="${c}" stroke="${a}" stroke-width="1.3"/><path d="M8 9.5L16 18.5M16 9.5L8 18.5" stroke="${a}" stroke-width="1" opacity="0.75"/><path d="M10 23l-2 7M14 23l2 7" stroke="${c}" stroke-width="1.4" stroke-linecap="round"/></svg>`,
-            crescent:  (c) => `<svg viewBox="0 0 24 24" fill="${c}"><path d="M17.5 14.5A7.5 7.5 0 019.5 6.5a7.5 7.5 0 01.6-2.9A8.5 8.5 0 1019.4 14a7.5 7.5 0 01-1.9.5z"/></svg>`,
-            lotus:     (c, a) => `<svg viewBox="0 0 28 24" fill="none"><path d="M14 4c-2.5 4-3 8.5 0 13 3-4.5 2.5-9 0-13z" fill="${c}"/><path d="M14 17c-4-2-7-6.5-7-10.5 3.5 1 6 4.5 7 10.5z" fill="${c}" opacity="0.8"/><path d="M14 17c4-2 7-6.5 7-10.5-3.5 1-6 4.5-7 10.5z" fill="${c}" opacity="0.8"/><path d="M14 17.5c-5-0.5-9.5-3-11-6.5 4.2-.5 8.2 1.8 11 6.5z" fill="${a}" opacity="0.75"/><path d="M14 17.5c5-0.5 9.5-3 11-6.5-4.2-.5-8.2 1.8-11 6.5z" fill="${a}" opacity="0.75"/></svg>`,
-            dot:       (c) => `<svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="4" fill="${c}"/></svg>`
-        };
-
-        const HOLIDAYS = [
-            {
-                id: 'natal',
-                name: 'Hari Raya Natal',
-                fixed: '12-25',
-                daysBefore: 7,
-                daysAfter: 3,
-                title: 'Selamat Hari Raya Natal',
-                message: 'Semoga damai, kehangatan, dan sukacita menyertai seluruh tim serta keluarga.',
-                badge: 'Natal',
-                theme: { bg: '#fff1f2', border: '#fecdd3', text: '#881337', sub: '#9f1239', badgeBg: '#e11d48', badgeText: '#ffffff', btnBg: '#ffffff', btnBorder: '#fda4af', btnText: '#9f1239' },
-                icon: () => HOLIDAY_SVGS.snowflake('#e11d48'),
-                particles: [
-                    { svg: () => HOLIDAY_SVGS.snowflake('#93c5fd'), anim: 'anim-fall', count: 10, size: [12, 20], dur: [11, 17], op: 0.68, drift: [-24, 24], rot: [120, 260] },
-                    { svg: () => HOLIDAY_SVGS.star('#f59e0b'), anim: 'anim-twinkle', count: 6, size: [10, 15], dur: [2.8, 4.4], op: 0.52, drift: [0, 0] }
-                ]
-            },
-            {
-                id: 'tahun_baru',
-                name: 'Tahun Baru Masehi',
-                fixed: '01-01',
-                daysBefore: 3,
-                daysAfter: 3,
-                title: 'Selamat Tahun Baru',
-                message: 'Terima kasih atas kolaborasi terbaik sepanjang tahun. Mari capai target lebih tinggi bersama!',
-                badge: 'Tahun Baru',
-                theme: { bg: '#eef2ff', border: '#c7d2fe', text: '#312e81', sub: '#4338ca', badgeBg: '#4f46e5', badgeText: '#ffffff', btnBg: '#ffffff', btnBorder: '#a5b4fc', btnText: '#4338ca' },
-                icon: () => HOLIDAY_SVGS.star('#4f46e5'),
-                particles: [
-                    { svg: () => HOLIDAY_SVGS.star('#fbbf24'), anim: 'anim-twinkle', count: 8, size: [11, 17], dur: [2.6, 4.2], op: 0.72, drift: [0, 0] },
-                    { svg: () => HOLIDAY_SVGS.dot('#818cf8'), anim: 'anim-bloom', count: 6, size: [8, 13], dur: [10, 14], op: 0.55, drift: [-22, 22] },
-                    { svg: () => HOLIDAY_SVGS.dot('#34d399'), anim: 'anim-fall', count: 5, size: [7, 11], dur: [9, 13], op: 0.52, drift: [-20, 20], rot: [0, 180] }
-                ]
-            },
-            {
-                id: 'imlek',
-                name: 'Tahun Baru Imlek',
-                movableKey: 'imlek',
-                daysBefore: 3,
-                daysAfter: 3,
-                title: 'Selamat Tahun Baru Imlek',
-                message: 'Gong Xi Fa Cai. Semoga membawa keberuntungan, kesehatan, dan kelancaran di tahun yang baru.',
-                badge: 'Imlek',
-                theme: { bg: '#fef2f2', border: '#fca5a5', text: '#7f1d1d', sub: '#991b1b', badgeBg: '#dc2626', badgeText: '#fef08a', btnBg: '#ffffff', btnBorder: '#fca5a5', btnText: '#991b1b' },
-                icon: () => HOLIDAY_SVGS.lantern('#dc2626', '#d97706'),
-                particles: [
-                    { svg: () => HOLIDAY_SVGS.lantern('#ef4444', '#f59e0b'), anim: 'anim-sway', count: 6, size: [18, 25], dur: [4.2, 5.8], op: 0.68, drift: [8, 14], topRange: [0, 8] },
-                    { svg: () => HOLIDAY_SVGS.petal('#fda4af'), anim: 'anim-fall', count: 9, size: [10, 15], dur: [10, 15], op: 0.58, drift: [-26, 26], rot: [120, 280] }
-                ]
-            },
-            {
-                id: 'nyepi',
-                name: 'Hari Raya Nyepi',
-                movableKey: 'nyepi',
-                daysBefore: 1,
-                daysAfter: 1,
-                title: 'Selamat Hari Raya Nyepi',
-                message: 'Rahajeng Rahina Nyepi. Semoga kedamaian dan ketenangan menyertai langkah kita bersama.',
-                badge: 'Nyepi',
-                theme: { bg: '#f1f5f9', border: '#cbd5e1', text: '#0f172a', sub: '#334155', badgeBg: '#334155', badgeText: '#e2e8f0', btnBg: '#ffffff', btnBorder: '#cbd5e1', btnText: '#334155' },
-                icon: () => HOLIDAY_SVGS.crescent('#475569'),
-                particles: [
-                    { svg: () => HOLIDAY_SVGS.star('#94a3b8'), anim: 'anim-twinkle', count: 9, size: [9, 14], dur: [3.8, 5.5], op: 0.42, drift: [0, 0] },
-                    { svg: () => HOLIDAY_SVGS.dot('#cbd5e1'), anim: 'anim-twinkle', count: 5, size: [6, 9], dur: [4.2, 6.2], op: 0.35, drift: [0, 0] }
-                ]
-            },
-            {
-                id: 'idulfitri',
-                name: 'Hari Raya Idulfitri',
-                movableKey: 'idulfitri',
-                daysBefore: 3,
-                daysAfter: 4,
-                title: 'Selamat Hari Raya Idulfitri',
-                message: 'Taqabbalallahu minna wa minkum. Mohon maaf lahir dan batin, semoga penuh berkah untuk semua.',
-                badge: 'Idulfitri',
-                theme: { bg: '#ecfdf5', border: '#a7f3d0', text: '#064e3b', sub: '#047857', badgeBg: '#059669', badgeText: '#ffffff', btnBg: '#ffffff', btnBorder: '#6ee7b7', btnText: '#047857' },
-                icon: () => HOLIDAY_SVGS.ketupat('#10b981', '#047857'),
-                particles: [
-                    { svg: () => HOLIDAY_SVGS.ketupat('#34d399', '#059669'), anim: 'anim-sway', count: 6, size: [18, 24], dur: [4.4, 6.0], op: 0.62, drift: [8, 12], topRange: [0, 10] },
-                    { svg: () => HOLIDAY_SVGS.star('#fbbf24'), anim: 'anim-twinkle', count: 8, size: [10, 15], dur: [3.0, 4.5], op: 0.52, drift: [0, 0] }
-                ]
-            },
-            {
-                id: 'waisak',
-                name: 'Hari Raya Waisak',
-                movableKey: 'waisak',
-                daysBefore: 2,
-                daysAfter: 2,
-                title: 'Selamat Hari Raya Waisak',
-                message: 'Semoga cahaya kebijaksanaan dan kedamaian senantiasa menyertai seluruh insan.',
-                badge: 'Waisak',
-                theme: { bg: '#fffbeb', border: '#fde68a', text: '#78350f', sub: '#92400e', badgeBg: '#d97706', badgeText: '#ffffff', btnBg: '#ffffff', btnBorder: '#fcd34d', btnText: '#92400e' },
-                icon: () => HOLIDAY_SVGS.lotus('#fb7185', '#f59e0b'),
-                particles: [
-                    { svg: () => HOLIDAY_SVGS.lotus('#fda4af', '#fbbf24'), anim: 'anim-lotus', count: 7, size: [18, 26], dur: [5.0, 7.0], op: 0.62, drift: [6, 12] },
-                    { svg: () => HOLIDAY_SVGS.dot('#fcd34d'), anim: 'anim-bloom', count: 7, size: [8, 13], dur: [11, 15], op: 0.52, drift: [-16, 16] }
-                ]
-            },
-            {
-                id: 'iduladha',
-                name: 'Hari Raya Iduladha',
-                movableKey: 'iduladha',
-                daysBefore: 2,
-                daysAfter: 2,
-                title: 'Selamat Hari Raya Iduladha',
-                message: 'Semoga makna keikhlasan dan kepedulian membawa keberkahan bagi kita semua.',
-                badge: 'Iduladha',
-                theme: { bg: '#f0f9ff', border: '#bae6fd', text: '#0c4a6e', sub: '#0369a1', badgeBg: '#0284c7', badgeText: '#ffffff', btnBg: '#ffffff', btnBorder: '#7dd3fc', btnText: '#0369a1' },
-                icon: () => HOLIDAY_SVGS.crescent('#0284c7'),
-                particles: [
-                    { svg: () => HOLIDAY_SVGS.crescent('#38bdf8'), anim: 'anim-twinkle', count: 5, size: [13, 19], dur: [3.6, 5.2], op: 0.52, drift: [0, 0] },
-                    { svg: () => HOLIDAY_SVGS.star('#fbbf24'), anim: 'anim-twinkle', count: 7, size: [9, 14], dur: [3.0, 4.6], op: 0.48, drift: [0, 0] },
-                    { svg: () => HOLIDAY_SVGS.ketupat('#34d399', '#0284c7'), anim: 'anim-sway', count: 4, size: [16, 22], dur: [4.8, 6.2], op: 0.48, drift: [6, 10], topRange: [0, 8] }
-                ]
-            }
-        ];
-
-        const holidayState = { active: null, year: new Date().getFullYear(), particlesEnabled: true, previewMode: false, overrides: null };
-
-        function safeStorageGet(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }
-        function safeStorageSet(k, v) { try { localStorage.setItem(k, v); } catch (_) { /* abaikan jika iframe memblokir */ } }
-
-        function getHolidayDismissKey(id, year) { return `holidayBannerDismissed_${id}_${year}`; }
-        function getHolidayParticlesKey(id, year) { return `holidayParticlesOff_${id}_${year}`; }
-
-        function resolveMovableDate(key, year, overrides) {
-            let raw = null;
-            if (overrides && typeof overrides === 'object') {
-                if (overrides[year] && overrides[year][key]) raw = overrides[year][key];
-                else if (typeof overrides[key] === 'string') raw = overrides[key];
-            }
-            if (!raw && HOLIDAY_DEFAULT_MOVABLE[year]) raw = HOLIDAY_DEFAULT_MOVABLE[year][key];
-            if (!raw) return null;
-            return parseYMD(String(raw).trim());
-        }
-
-        function detectActiveHoliday(refDate, overrides) {
-            const today = new Date(refDate.getFullYear(), refDate.getMonth(), refDate.getDate());
-            const y = today.getFullYear();
-            const checkYears = [y - 1, y, y + 1];
-            const msDay = 86400000;
-            let best = null;
-
-            HOLIDAYS.forEach(h => {
-                checkYears.forEach(yr => {
-                    let target = null;
-                    if (h.fixed) {
-                        const [mm, dd] = h.fixed.split('-').map(Number);
-                        target = new Date(yr, mm - 1, dd);
-                    } else if (h.movableKey) {
-                        target = resolveMovableDate(h.movableKey, yr, overrides);
-                    }
-                    if (!target) return;
-                    const diffDays = Math.round((today.getTime() - target.getTime()) / msDay);
-                    if (diffDays >= -h.daysBefore && diffDays <= h.daysAfter) {
-                        const dist = Math.abs(diffDays);
-                        if (!best || dist < best.dist) {
-                            best = { holiday: h, year: yr, dist };
-                        }
-                    }
-                });
-            });
-            return best;
-        }
-
-        function renderHolidayParticles(holiday) {
-            const host = document.getElementById('holidayParticles');
-            if (!host) return;
-            host.innerHTML = '';
-            if (!holiday || !holidayState.particlesEnabled || prefersReducedMotion()) return;
-
-            const rand = (min, max) => min + Math.random() * (max - min);
-            const frag = document.createDocumentFragment();
-
-            (holiday.particles || []).forEach(group => {
-                for (let i = 0; i < group.count; i++) {
-                    const el = document.createElement('span');
-                    el.className = `holiday-particle ${group.anim}`;
-                    const size = Math.round(rand(group.size[0], group.size[1]));
-                    el.style.width = size + 'px';
-                    el.style.height = 'auto';
-                    el.style.display = 'inline-flex';
-                    el.style.left = group.anim === 'anim-sway'
-                        ? ((i + 0.5) * (92 / group.count) + rand(-2.5, 2.5)).toFixed(1) + '%'
-                        : rand(2, 95).toFixed(1) + '%';
-
-                    if (group.anim === 'anim-sway') {
-                        const tMin = group.topRange ? group.topRange[0] : 0;
-                        const tMax = group.topRange ? group.topRange[1] : 10;
-                        el.style.top = rand(tMin, tMax).toFixed(0) + 'px';
-                    } else if (group.anim === 'anim-twinkle' || group.anim === 'anim-lotus') {
-                        el.style.top = rand(4, 88).toFixed(1) + '%';
-                    }
-
-                    el.style.setProperty('--p-op', (group.op || 0.6).toFixed(2));
-                    el.style.setProperty('--p-dur', rand(group.dur[0], group.dur[1]).toFixed(2) + 's');
-                    el.style.setProperty('--p-delay', (-rand(0, group.dur[1] * 0.85)).toFixed(2) + 's');
-                    el.style.setProperty('--p-drift', rand(group.drift[0], group.drift[1]).toFixed(0) + 'px');
-                    if (group.rot) {
-                        el.style.setProperty('--p-rot', rand(group.rot[0], group.rot[1]).toFixed(0) + 'deg');
-                    }
-
-                    el.innerHTML = group.svg();
-                    frag.appendChild(el);
-                }
-            });
-
-            host.appendChild(frag);
-        }
-
-        function renderHolidayBanner(holiday, year) {
-            const banner = document.getElementById('holidayBanner');
-            if (!banner) return;
-            if (!holiday) {
-                banner.classList.add('hidden');
-                banner.innerHTML = '';
-                return;
-            }
-
-            const t = holiday.theme;
-            const titleText = holiday.id === 'tahun_baru' ? `${holiday.title} ${year}` : holiday.title;
-            const toggleLabel = holidayState.particlesEnabled ? 'Matikan Efek' : 'Aktifkan Efek';
-            const iconSvg = holiday.icon ? holiday.icon() : '';
-
-            banner.style.backgroundColor = t.bg;
-            banner.style.borderColor = t.border;
-            banner.style.color = t.text;
-            banner.classList.remove('hidden');
-
-            banner.innerHTML = `
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div class="flex items-start sm:items-center gap-3 min-w-0">
-                        <div class="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style="background:${t.btnBg};border:1px solid ${t.border}">
-                            <span class="w-5 h-5 inline-flex items-center justify-center">${iconSvg}</span>
-                        </div>
-                        <div class="min-w-0">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider" style="background:${t.badgeBg};color:${t.badgeText}">${escapeHtml(holiday.badge)}</span>
-                                <h2 class="text-sm font-bold leading-snug" style="color:${t.text}">${escapeHtml(titleText)}</h2>
-                            </div>
-                            <p class="text-xs mt-0.5 leading-relaxed" style="color:${t.sub}">${escapeHtml(holiday.message)}</p>
-                        </div>
-                    </div>
-                    <div class="flex items-center gap-2 flex-shrink-0 self-end sm:self-center">
-                        <button type="button" id="holidayToggleBtn" onclick="toggleHolidayParticles()"
-                                aria-pressed="${holidayState.particlesEnabled}"
-                                class="px-3 py-1.5 rounded-xl text-[11px] font-semibold transition-colors whitespace-nowrap"
-                                style="background:${t.btnBg};border:1px solid ${t.btnBorder};color:${t.btnText}">
-                            ${toggleLabel}
-                        </button>
-                        <button type="button" onclick="dismissHolidayBanner()" aria-label="Tutup banner hari raya"
-                                class="w-8 h-8 rounded-xl flex items-center justify-center transition-colors"
-                                style="background:${t.btnBg};border:1px solid ${t.btnBorder};color:${t.btnText}">
-                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-                            </svg>
-                        </button>
-                    </div>
-                </div>
-            `;
-        }
-
-        function toggleHolidayParticles() {
-            if (!holidayState.active) return;
-            holidayState.particlesEnabled = !holidayState.particlesEnabled;
-            if (!holidayState.previewMode) {
-                safeStorageSet(
-                    getHolidayParticlesKey(holidayState.active.id, holidayState.year),
-                    holidayState.particlesEnabled ? '0' : '1'
-                );
-            }
-            renderHolidayParticles(holidayState.active);
-            const btn = document.getElementById('holidayToggleBtn');
-            if (btn) {
-                btn.textContent = holidayState.particlesEnabled ? 'Matikan Efek' : 'Aktifkan Efek';
-                btn.setAttribute('aria-pressed', String(holidayState.particlesEnabled));
-            }
-        }
-
-        function dismissHolidayBanner() {
-            if (!holidayState.active) return;
-            if (!holidayState.previewMode) {
-                safeStorageSet(getHolidayDismissKey(holidayState.active.id, holidayState.year), '1');
-            }
-            holidayState.particlesEnabled = false;
-            renderHolidayParticles(null);
-            renderHolidayBanner(null);
-        }
-
-        function applyHolidayTheme(overrides, forcedId) {
-            if (overrides !== undefined) holidayState.overrides = overrides;
-
-            let paramHoliday = null;
-            try {
-                paramHoliday = new URLSearchParams(window.location.search).get('holiday');
-            } catch (_) { /* abaikan */ }
-
-            const targetId = forcedId !== undefined ? forcedId : paramHoliday;
-            if (targetId === 'none') {
-                holidayState.active = null;
-                holidayState.previewMode = false;
-                renderHolidayBanner(null);
-                renderHolidayParticles(null);
-                return;
-            }
-
-            if (targetId) {
-                const found = HOLIDAYS.find(h => h.id === String(targetId).trim().toLowerCase());
-                if (found) {
-                    holidayState.active = found;
-                    holidayState.year = new Date().getFullYear() + (found.id === 'tahun_baru' && new Date().getMonth() === 11 ? 1 : 0);
-                    holidayState.previewMode = true;
-                    holidayState.particlesEnabled = true;
-                    renderHolidayBanner(found, holidayState.year);
-                    renderHolidayParticles(found);
-                    return;
-                }
-            }
-
-            const detected = detectActiveHoliday(new Date(), holidayState.overrides);
-            holidayState.previewMode = false;
-            if (!detected) {
-                holidayState.active = null;
-                renderHolidayBanner(null);
-                renderHolidayParticles(null);
-                return;
-            }
-
-            const { holiday, year } = detected;
-            holidayState.active = holiday;
-            holidayState.year = year;
-
-            if (safeStorageGet(getHolidayDismissKey(holiday.id, year)) === '1') {
-                holidayState.particlesEnabled = false;
-                renderHolidayBanner(null);
-                renderHolidayParticles(null);
-                return;
-            }
-
-            holidayState.particlesEnabled = safeStorageGet(getHolidayParticlesKey(holiday.id, year)) !== '1';
-            renderHolidayBanner(holiday, year);
-            renderHolidayParticles(holiday);
-        }
-
-        // Helper pratinjau cepat lewat Console browser:
-        // Contoh: previewHoliday('imlek'), previewHoliday('nyepi'), previewHoliday('none')
-        window.previewHoliday = (id) => applyHolidayTheme(holidayState.overrides, id || 'none');
-
-        /* ==========================================================
             AMBIL DATA DARI SERVER & WAKTU UPDATE
         ========================================================== */
         function showLoading(title, text) {
@@ -2243,10 +1890,6 @@
             allData.sla3 = parseMatrixToObjects(res.sla3).map(row => { row['Tanggal'] = fixTimezone(row['Tanggal']); return row; });
             allData.sla4 = parseMatrixToObjects(res.sla4).map(row => { row['Tanggal'] = fixTimezone(row['Tanggal']); return row; });
             allData.progres = parseMatrixToObjects(res.progres).map(row => { row['Tanggal_Bayar_Saja'] = fixTimezone(row['Tanggal_Bayar_Saja']); return row; });
-
-            if (res.holidayDates) {
-                applyHolidayTheme(res.holidayDates);
-            }
 
             const hasPeta = Array.isArray(res.petaRingkasan) && res.petaRingkasan.length > 1;
             if (hasPeta) {
@@ -2344,13 +1987,10 @@
                 if (tab === 'sla3' || tab === 'sla4') {
                     slaBox.classList.remove('hidden'); progBox.classList.add('hidden');
                     if (tab === 'sla3') { btn3.className = activeSla; rawData = allData.sla3; }
+                    else if (tab === 'sla4') { rawData = allData.sla4; }
 
-                    const periodSelect = document.getElementById('filterPeriodeSla');
-                    periodSelect.innerHTML = '<option value="ALL">Semua Periode</option>';
-                    const periods = [...new Set(rawData.map(row => getPeriodFromDate(row['Tanggal'])).filter(Boolean))];
-                    periods.sort((a, b) => parsePeriodeToDate(b) - parsePeriodeToDate(a));
-                    periods.forEach(p => { const opt = document.createElement('option'); opt.value = p; opt.textContent = p; periodSelect.appendChild(opt); });
-                    periodSelect.value = 'ALL';
+                    const latestSla = getLatestYearMonthSla(rawData);
+                    populateSlaYearDropdown(latestSla.tahun, latestSla.bulan);
 
                     const regions = [...new Set(rawData.map(row => row.Region).filter(Boolean))].sort();
                     const regionSelect = document.getElementById('filterRegion');
@@ -2358,8 +1998,7 @@
                     regions.forEach(reg => { const opt = document.createElement('option'); opt.value = reg; opt.textContent = reg; regionSelect.appendChild(opt); });
                     regionSelect.value = 'ALL';
 
-                    setDefaultSlaDates();
-                    applyFilterWithoutAnimation();
+                    applySlaPeriodDates();
                 } else if (tab === 'progres') {
                     btnP.className = activeProg; slaBox.classList.add('hidden'); progBox.classList.remove('hidden');
                     initProgresTab();
@@ -2385,24 +2024,91 @@
             document.getElementById('endDate').value = dates.length ? dates[dates.length - 1] : '';
         }
 
-        function onPeriodChangeSla() {
-            const selectedPeriod = document.getElementById('filterPeriodeSla').value;
-            if (selectedPeriod === 'ALL') { resetFilter(); return; }
-            const parts = selectedPeriod.split(' ');
-            if (parts.length !== 2) return;
-            const bulanIdx = bulanMap[parts[0]] - 1;
-            const tahun = parseInt(parts[1]);
-            if (isNaN(bulanIdx) || isNaN(tahun)) return;
+        function getSlaYearMonthMap() {
+            const periods = rawData.map(row => getPeriodFromDate(row['Tanggal'])).filter(Boolean);
+            return getYearMonthMapFromPeriods(periods);
+        }
 
-            const startStr = toYMD(new Date(tahun, bulanIdx, 1));
-            const datesInMonth = rawData.map(r => r['Tanggal']).filter(d => {
-                const dt = parseYMD(d);
-                return dt && dt.getFullYear() === tahun && dt.getMonth() === bulanIdx;
-            }).sort();
-            const endStr = datesInMonth.length ? datesInMonth[datesInMonth.length - 1] : toYMD(new Date(tahun, bulanIdx + 1, 0));
+        function populateSlaYearDropdown(selectedYear = 'ALL', selectedMonth = 'ALL') {
+            const ymMap = getSlaYearMonthMap();
+            const years = getSortedYears(ymMap);
+            const yearSelect = document.getElementById('filterTahunSla');
+            yearSelect.innerHTML = '<option value="ALL">Semua Tahun</option>';
+            years.forEach(y => {
+                const opt = document.createElement('option');
+                opt.value = y;
+                opt.textContent = y;
+                yearSelect.appendChild(opt);
+            });
+            const finalYear = (selectedYear !== 'ALL' && years.includes(String(selectedYear))) ? String(selectedYear) : 'ALL';
+            yearSelect.value = finalYear;
+            populateSlaMonthDropdown(finalYear, selectedMonth, ymMap);
+        }
 
-            document.getElementById('startDate').value = startStr;
-            document.getElementById('endDate').value = endStr;
+        function populateSlaMonthDropdown(selectedYear, keepMonth = 'ALL', cachedMap = null) {
+            const monthSelect = document.getElementById('filterBulanSla');
+            monthSelect.innerHTML = '<option value="ALL">Semua Bulan</option>';
+            if (selectedYear === 'ALL') {
+                monthSelect.value = 'ALL';
+                monthSelect.disabled = true;
+                return;
+            }
+            const ymMap = cachedMap || getSlaYearMonthMap();
+            const months = getSortedMonths(ymMap, selectedYear);
+            months.forEach(m => {
+                const opt = document.createElement('option');
+                opt.value = m;
+                opt.textContent = m;
+                monthSelect.appendChild(opt);
+            });
+            monthSelect.disabled = months.length === 0;
+            const matchMonth = months.find(m => m.toLowerCase() === String(keepMonth).toLowerCase());
+            monthSelect.value = matchMonth || 'ALL';
+        }
+
+        function onYearChangeSla() {
+            const selectedYear = document.getElementById('filterTahunSla').value;
+            const prevMonth = document.getElementById('filterBulanSla').value;
+            populateSlaMonthDropdown(selectedYear, prevMonth);
+            applySlaPeriodDates();
+        }
+
+        function onMonthChangeSla() {
+            applySlaPeriodDates();
+        }
+
+        function applySlaPeriodDates() {
+            const selectedYear = document.getElementById('filterTahunSla').value;
+            const selectedMonth = document.getElementById('filterBulanSla').value;
+
+            if (selectedYear === 'ALL') {
+                setDefaultSlaDates();
+                applyFilterWithoutAnimation();
+                return;
+            }
+
+            const tahun = parseInt(selectedYear, 10);
+            if (isNaN(tahun)) return;
+
+            if (selectedMonth === 'ALL') {
+                const datesInYear = rawData.map(r => r['Tanggal']).filter(d => {
+                    const dt = parseYMD(d);
+                    return dt && dt.getFullYear() === tahun;
+                }).sort();
+                document.getElementById('startDate').value = datesInYear.length ? datesInYear[0] : `${tahun}-01-01`;
+                document.getElementById('endDate').value = datesInYear.length ? datesInYear[datesInYear.length - 1] : `${tahun}-12-31`;
+            } else {
+                const bulanIdx = bulanMap[selectedMonth] - 1;
+                if (isNaN(bulanIdx)) return;
+                const startStr = toYMD(new Date(tahun, bulanIdx, 1));
+                const datesInMonth = rawData.map(r => r['Tanggal']).filter(d => {
+                    const dt = parseYMD(d);
+                    return dt && dt.getFullYear() === tahun && dt.getMonth() === bulanIdx;
+                }).sort();
+                const endStr = datesInMonth.length ? datesInMonth[datesInMonth.length - 1] : toYMD(new Date(tahun, bulanIdx + 1, 0));
+                document.getElementById('startDate').value = startStr;
+                document.getElementById('endDate').value = endStr;
+            }
             applyFilterWithoutAnimation();
         }
 
@@ -2433,9 +2139,9 @@
 
         function resetFilter() {
             document.getElementById('filterRegion').value = 'ALL';
-            document.getElementById('filterPeriodeSla').value = 'ALL';
-            setDefaultSlaDates();
-            applyFilterWithoutAnimation();
+            const latestSla = getLatestYearMonthSla(rawData);
+            populateSlaYearDropdown(latestSla.tahun, latestSla.bulan);
+            applySlaPeriodDates();
         }
 
         function sumField(rows, key) {
@@ -2463,18 +2169,20 @@
                 map[key] = (map[key] || 0) + Number(r['Rupiah'] || 0);
             });
 
-            let keys, labels;
+            let keys, labels, fullLabels;
             const svgIcon = `<svg class="w-4 h-4 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" /></svg>`;
             
             if (daily) {
                 keys = Object.keys(map).sort();
                 labels = keys.map(k => { const d = parseYMD(k); return d ? d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' }) : k; });
+                fullLabels = labels;
                 document.getElementById('trenChartTitle').innerHTML = periods.length === 1 
                     ? `${svgIcon} Tren Pencapaian Harian - ${periods[0]}` 
                     : `${svgIcon} Tren Pencapaian Harian`;
             } else {
                 keys = Object.keys(map).sort((a, b) => parsePeriodeToDate(a) - parsePeriodeToDate(b));
-                labels = keys;
+                fullLabels = keys;
+                labels = keys.map(k => formatShortPeriode(k));
                 document.getElementById('trenChartTitle').innerHTML = `${svgIcon} Tren Pencapaian Bulanan`;
             }
 
@@ -2484,8 +2192,19 @@
                 options: {
                     maintainAspectRatio: false,
                     interaction: { mode: 'index', intersect: false }, 
-                    plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => ' ' + formatRupiah(ctx.parsed.y) } } },
-                    scales: { y: { beginAtZero: true, ticks: { callback: (v) => formatCompact(v) } }, x: { ticks: { maxRotation: 45, minRotation: 45 } } }
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                title: (items) => {
+                                    if (!items || !items.length) return '';
+                                    return fullLabels[items[0].dataIndex] || items[0].label;
+                                },
+                                label: (ctx) => ' ' + formatRupiah(ctx.parsed.y)
+                            }
+                        }
+                    },
+                    scales: { y: { beginAtZero: true, ticks: { callback: (v) => formatCompact(v) } }, x: { ticks: { maxRotation: 45, minRotation: 0 } } }
                 }
             });
         }
@@ -2506,7 +2225,7 @@
             document.getElementById('regionChartHost').style.height = Math.max(320, sorted.length * 30) + 'px';
 
             const titleEl = document.getElementById('regionChartTitle');
-            const svgTrophy = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-amber-500"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55-.47.98-.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>`;
+            const svgTrophy = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-amber-500"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55-.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>`;
             if (titleEl) {
                 titleEl.innerHTML = isAllRegion ? `${svgTrophy} Top Kinerja Region` : `${svgTrophy} Top Kinerja KP - Region ${escapeHtml(selectedRegion)}`;
             }
@@ -2796,20 +2515,22 @@
 
             const prevMap = {};
             const currMap = {};
+            const prevPerLower = String(prevPeriod).trim().toLowerCase();
+            const currPerLower = String(selectedPeriod).trim().toLowerCase();
 
             typeFilteredData.forEach(row => {
                 const reg = String(row['Region'] || '').trim().toUpperCase();
                 if (!isRegionLevel && reg !== String(selectedRegion).trim().toUpperCase()) return;
 
-                const per = String(row['Periode'] || '').trim();
+                const per = String(row['Periode'] || '').trim().toLowerCase();
                 const key = isRegionLevel
                     ? (reg || '-')
                     : (String(row['KP'] || row['kp'] || '-').trim() || '-');
                 const rp = Number(row['Jumlah_Rupiah'] || 0);
 
-                if (per === prevPeriod && isLunasInRange(row, prevStartStr, prevEndStr)) {
+                if (per === prevPerLower && isLunasInRange(row, prevStartStr, prevEndStr)) {
                     prevMap[key] = (prevMap[key] || 0) + rp;
-                } else if (per === selectedPeriod && isLunasInRange(row, startStr, endStr)) {
+                } else if (per === currPerLower && isLunasInRange(row, startStr, endStr)) {
                     currMap[key] = (currMap[key] || 0) + rp;
                 }
             });
@@ -2939,12 +2660,12 @@
             regionSelect.value = 'ALL';
             
             const initTypeData = allData.progres;
-            const prepaidPeriods = [...new Set(initTypeData.filter(r => String(r.Tipe_Layanan).trim().toLowerCase() === 'prepaid').map(r => r.Periode).filter(Boolean))].sort((a, b) => parsePeriodeToDate(b) - parsePeriodeToDate(a));
-            const postpaidPeriods = [...new Set(initTypeData.filter(r => String(r.Tipe_Layanan).trim().toLowerCase() === 'postpaid').map(r => r.Periode).filter(Boolean))].sort((a, b) => parsePeriodeToDate(b) - parsePeriodeToDate(a));
+            const prepaidLatest = getLatestYearMonth(initTypeData.filter(r => String(r.Tipe_Layanan).trim().toLowerCase() === 'prepaid'));
+            const postpaidLatest = getLatestYearMonth(initTypeData.filter(r => String(r.Tipe_Layanan).trim().toLowerCase() === 'postpaid'));
 
-            filterState.prepaid = { periode: prepaidPeriods.length > 0 ? prepaidPeriods[0] : 'ALL', region: 'ALL', startDate: '', endDate: '' };
-            filterState.postpaid = { periode: postpaidPeriods.length > 0 ? postpaidPeriods[0] : 'ALL', region: 'ALL', startDate: '', endDate: '' };
-            filterState.all = { periode: 'ALL', region: 'ALL', startDate: '', endDate: '' };
+            filterState.prepaid = { tahun: prepaidLatest.tahun, bulan: prepaidLatest.bulan, region: 'ALL', startDate: '', endDate: '' };
+            filterState.postpaid = { tahun: postpaidLatest.tahun, bulan: postpaidLatest.bulan, region: 'ALL', startDate: '', endDate: '' };
+            filterState.all = { tahun: 'ALL', bulan: 'ALL', region: 'ALL', startDate: '', endDate: '' };
 
             const momBody = document.getElementById('momBreakdownBody');
             if (momBody && !momBody.dataset.bound) {
@@ -2986,49 +2707,99 @@
             else if (type === 'postpaid') titleTarget.textContent = "Target Tagihan Pascabayar (Tgl 1)";
             else titleTarget.textContent = "Total Keseluruhan Tagihan";
 
-            updateDropdownsForBillingType();
-            
-            document.getElementById('filterPeriode').value = filterState[type].periode;
-            document.getElementById('progFilterRegion').value = filterState[type].region;
-            document.getElementById('progStartDate').value = filterState[type].startDate;
-            document.getElementById('progEndDate').value = filterState[type].endDate;
+            const ymMap = getProgresYearMonthMap();
+            const st = filterState[type];
+            const finalYear = populateProgresYearDropdown(st.tahun, ymMap);
+            const finalMonth = populateProgresMonthDropdown(finalYear, st.bulan, ymMap);
+            st.tahun = finalYear;
+            st.bulan = finalMonth;
+
+            document.getElementById('progFilterRegion').value = st.region;
+            document.getElementById('progStartDate').value = st.startDate;
+            document.getElementById('progEndDate').value = st.endDate;
 
             if (animate) triggerActionAnimation(() => { applyProgresFilter(); });
             else applyProgresFilter();
         }
 
-        function updateDropdownsForBillingType() {
+        function getProgresYearMonthMap() {
             const typeFilteredData = allData.progres.filter(rowMatchesBillingType);
-            const periodSelect = document.getElementById('filterPeriode');
-            
-            periodSelect.innerHTML = '<option value="ALL">Semua Periode</option>';
-            const periods = [...new Set(typeFilteredData.map(row => row['Periode']).filter(Boolean))];
-            periods.sort((a, b) => parsePeriodeToDate(b) - parsePeriodeToDate(a));
-            periods.forEach(p => { const opt = document.createElement('option'); opt.value = p; opt.textContent = p; periodSelect.appendChild(opt); });
+            const periods = typeFilteredData.map(row => row['Periode']).filter(Boolean);
+            return getYearMonthMapFromPeriods(periods);
         }
 
-        function onPeriodChange() {
-            filterState[currentBillingType].periode = document.getElementById('filterPeriode').value;
+        function populateProgresYearDropdown(selectedYear = 'ALL', cachedMap = null) {
+            const ymMap = cachedMap || getProgresYearMonthMap();
+            const years = getSortedYears(ymMap);
+            const yearSelect = document.getElementById('filterTahun');
+            yearSelect.innerHTML = '<option value="ALL">Semua Tahun</option>';
+            years.forEach(y => {
+                const opt = document.createElement('option');
+                opt.value = y;
+                opt.textContent = y;
+                yearSelect.appendChild(opt);
+            });
+            const finalYear = (selectedYear !== 'ALL' && years.includes(String(selectedYear))) ? String(selectedYear) : 'ALL';
+            yearSelect.value = finalYear;
+            return finalYear;
+        }
+
+        function populateProgresMonthDropdown(selectedYear, keepMonth = 'ALL', cachedMap = null) {
+            const monthSelect = document.getElementById('filterBulan');
+            monthSelect.innerHTML = '<option value="ALL">Semua Bulan</option>';
+            if (selectedYear === 'ALL') {
+                monthSelect.value = 'ALL';
+                monthSelect.disabled = true;
+                return 'ALL';
+            }
+            const ymMap = cachedMap || getProgresYearMonthMap();
+            const months = getSortedMonths(ymMap, selectedYear);
+            months.forEach(m => {
+                const opt = document.createElement('option');
+                opt.value = m;
+                opt.textContent = m;
+                monthSelect.appendChild(opt);
+            });
+            monthSelect.disabled = months.length === 0;
+            const matchMonth = months.find(m => m.toLowerCase() === String(keepMonth).toLowerCase());
+            const finalMonth = matchMonth || 'ALL';
+            monthSelect.value = finalMonth;
+            return finalMonth;
+        }
+
+        function onYearChange() {
+            const selectedYear = document.getElementById('filterTahun').value;
+            const prevMonth = document.getElementById('filterBulan').value;
+            const finalMonth = populateProgresMonthDropdown(selectedYear, prevMonth);
+            filterState[currentBillingType].tahun = selectedYear;
+            filterState[currentBillingType].bulan = finalMonth;
+            applyProgresFilter();
+        }
+
+        function onMonthChange() {
+            filterState[currentBillingType].bulan = document.getElementById('filterBulan').value;
             applyProgresFilter();
         }
 
         function resetProgresFilter() {
             const typeFilteredData = allData.progres.filter(rowMatchesBillingType);
-            const periods = [...new Set(typeFilteredData.map(row => row['Periode']).filter(Boolean))].sort((a, b) => parsePeriodeToDate(b) - parsePeriodeToDate(a));
-            
-            let defaultPeriod = 'ALL';
+            let defaultTahun = 'ALL', defaultBulan = 'ALL';
             if (currentBillingType === 'prepaid' || currentBillingType === 'postpaid') {
-                 defaultPeriod = periods.length > 0 ? periods[0] : 'ALL';
+                const latest = getLatestYearMonth(typeFilteredData);
+                defaultTahun = latest.tahun;
+                defaultBulan = latest.bulan;
             }
 
             document.getElementById('progStartDate').value = '';
             document.getElementById('progEndDate').value = '';
             document.getElementById('progFilterRegion').value = 'ALL';
-            document.getElementById('filterPeriode').value = defaultPeriod;
+            populateProgresYearDropdown(defaultTahun);
+            populateProgresMonthDropdown(defaultTahun, defaultBulan);
             ProgresMap.resetKp();
             
             filterState[currentBillingType] = {
-                periode: defaultPeriod,
+                tahun: defaultTahun,
+                bulan: defaultBulan,
                 region: 'ALL',
                 startDate: '',
                 endDate: ''
@@ -3039,7 +2810,7 @@
 
         function getPeriodTotals(periodName, regionFilter, startDt = "", endDt = "") {
             const rows = allData.progres.filter(r =>
-                String(r['Periode'] || '').trim() === String(periodName).trim() &&
+                String(r['Periode'] || '').trim().toLowerCase() === String(periodName).trim().toLowerCase() &&
                 (regionFilter === 'ALL' || String(r['Region'] || '').trim().toUpperCase() === regionFilter.trim().toUpperCase()) &&
                 rowMatchesBillingType(r));
 
@@ -3054,24 +2825,25 @@
         }
 
         function applyProgresFilter() {
-            const selectedPeriod = document.getElementById('filterPeriode').value;
+            const selectedYear = document.getElementById('filterTahun').value;
+            const selectedMonth = document.getElementById('filterBulan').value;
+            const selectedPeriod = (selectedYear !== 'ALL' && selectedMonth !== 'ALL')
+                ? `${selectedMonth} ${selectedYear}`
+                : 'ALL';
             const selectedRegion = document.getElementById('progFilterRegion').value;
             const startStr = document.getElementById('progStartDate').value;
             const endStr = document.getElementById('progEndDate').value;
 
             filterState[currentBillingType] = {
-                periode: selectedPeriod,
+                tahun: selectedYear,
+                bulan: selectedMonth,
                 region: selectedRegion,
                 startDate: startStr,
                 endDate: endStr
             };
 
             const typeFilteredData = allData.progres.filter(rowMatchesBillingType);
-
-            let boardBaseData = typeFilteredData;
-            if (selectedPeriod !== 'ALL') {
-                boardBaseData = boardBaseData.filter(row => String(row['Periode'] || '').trim() === String(selectedPeriod).trim());
-            }
+            const boardBaseData = typeFilteredData.filter(row => rowMatchesYearMonth(row, selectedYear, selectedMonth));
 
             let cardBaseData = boardBaseData;
             if (selectedRegion !== 'ALL') {
@@ -3139,7 +2911,7 @@
                 const allPeriodsForType = [...new Set(typeFilteredData.map(r => r['Periode']).filter(Boolean))];
                 allPeriodsForType.sort((a, b) => parsePeriodeToDate(b) - parsePeriodeToDate(a));
                 const latestPeriod = allPeriodsForType.length > 0 ? allPeriodsForType[0] : "";
-                const isLatestPeriod = (String(selectedPeriod).trim() === String(latestPeriod).trim());
+                const isLatestPeriod = (String(selectedPeriod).trim().toLowerCase() === String(latestPeriod).trim().toLowerCase());
 
                 let prevStartStr = "", prevEndStr = "";
 
@@ -3257,16 +3029,24 @@
             });
             document.getElementById('progresBody').innerHTML = tbodyHtml || '<tr><td colspan="4" class="p-4 text-center text-slate-400">Belum ada data untuk kriteria ini</td></tr>';
 
-            renderProgresTrendChartFromData(cardBaseData, selectedPeriod, selectedRegion, startStr, endStr);
-            ProgresMap.setFilter({ tipe: currentBillingType, periode: selectedPeriod, region: selectedRegion });
+            renderProgresTrendChartFromData(cardBaseData, selectedPeriod, selectedRegion, startStr, endStr, selectedYear);
+            ProgresMap.setFilter({ tipe: currentBillingType, periode: selectedPeriod, tahun: selectedYear, region: selectedRegion });
         }
 
-        function renderProgresTrendChartFromData(dataRows, selectedPeriod, selectedRegion, startStr, endStr) {
-            let chartLabels = [], chartValues = [], titleText = "";
+        function renderProgresTrendChartFromData(dataRows, selectedPeriod, selectedRegion, startStr, endStr, selectedYear = 'ALL') {
+            let chartLabels = [], fullLabels = [], chartValues = [], titleText = "";
             const isDailyView = (selectedPeriod !== 'ALL') || (startStr !== '' || endStr !== '');
 
             if (!isDailyView) {
-                titleText = selectedRegion !== 'ALL' ? `Tren Lunas Bulanan - Region ${selectedRegion}` : "Tren Jumlah Pelanggan Lunas Bulanan";
+                if (selectedYear !== 'ALL') {
+                    titleText = selectedRegion !== 'ALL'
+                        ? `Tren Lunas Bulanan - Region ${selectedRegion} (${selectedYear})`
+                        : `Tren Jumlah Pelanggan Lunas Bulanan - Tahun ${selectedYear}`;
+                } else {
+                    titleText = selectedRegion !== 'ALL'
+                        ? `Tren Lunas Bulanan - Region ${selectedRegion}`
+                        : "Tren Jumlah Pelanggan Lunas Bulanan";
+                }
                 const mapBulanan = {}, sortMap = {};
                 dataRows.forEach(row => {
                     const p = row['Periode'];
@@ -3275,8 +3055,10 @@
                         sortMap[p] = parsePeriodeToDate(p);
                     }
                 });
-                chartLabels = Object.keys(mapBulanan).sort((a, b) => sortMap[a] - sortMap[b]);
-                chartValues = chartLabels.map(p => mapBulanan[p]);
+                const sortedPeriods = Object.keys(mapBulanan).sort((a, b) => sortMap[a] - sortMap[b]);
+                fullLabels = sortedPeriods;
+                chartLabels = sortedPeriods.map(p => formatShortPeriode(p));
+                chartValues = sortedPeriods.map(p => mapBulanan[p]);
             } else {
                 if (selectedPeriod !== 'ALL') {
                     titleText = selectedRegion !== 'ALL' ? `Tren Lunas Harian - ${selectedRegion} (${selectedPeriod})` : `Tren Jumlah Pelanggan Lunas Harian - Periode ${selectedPeriod}`;
@@ -3296,6 +3078,7 @@
                     const obj = parseYMD(d);
                     return obj ? obj.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' }) : d;
                 });
+                fullLabels = chartLabels;
                 chartValues = sortedHarian.map(d => mapHarian[d]);
             }
 
@@ -3303,8 +3086,8 @@
             document.getElementById('trenTitle').innerHTML = `${svgChartProg} ${escapeHtml(titleText)}`;
 
             let lineCol = '#f43f5e', bgCol = 'rgba(244, 63, 94, 0.1)';
-            if (currentBillingType === 'postpaid') { lineCol = '#8b5cf6', bgCol = 'rgba(139, 92, 246, 0.1)'; }
-            else if (currentBillingType === 'all') { lineCol = '#0ea5e9', bgCol = 'rgba(14, 165, 233, 0.1)'; }
+            if (currentBillingType === 'postpaid') { lineCol = '#8b5cf6'; bgCol = 'rgba(139, 92, 246, 0.1)'; }
+            else if (currentBillingType === 'all') { lineCol = '#0ea5e9'; bgCol = 'rgba(14, 165, 233, 0.1)'; }
 
             progresTrenChartInst = upsertChart(progresTrenChartInst, document.getElementById('progresTrenChart'), {
                 type: 'line',
@@ -3312,14 +3095,24 @@
                 options: {
                     maintainAspectRatio: false,
                     interaction: { mode: 'index', intersect: false }, 
-                    plugins: { legend: { display: false }, tooltip: { callbacks: { label: (context) => ' ' + context.parsed.y.toLocaleString('id-ID') + ' Pelanggan' } } },
-                    scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { ticks: { maxRotation: 45, minRotation: 45 } } }
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                title: (items) => {
+                                    if (!items || !items.length) return '';
+                                    return fullLabels[items[0].dataIndex] || items[0].label;
+                                },
+                                label: (context) => ' ' + context.parsed.y.toLocaleString('id-ID') + ' Pelanggan'
+                            }
+                        }
+                    },
+                    scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { ticks: { maxRotation: 45, minRotation: 0 } } }
                 }
             });
         }
 
         window.onload = () => {
-            applyHolidayTheme();
             loadAllData();
         };
     </script>
