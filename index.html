@@ -3509,10 +3509,17 @@
             return candidates[0];
         }
 
+        // Status "banner ditutup" hanya disimpan di memori halaman (hilang saat di-refresh),
+        // sehingga banner muncul kembali setelah halaman dimuat ulang.
+        function isPersistentHolidayKey(key) {
+            return !String(key).startsWith('holidayBannerDismissed_');
+        }
+
         function getHolidayStorage(key, fallbackVal = false) {
             if (Object.prototype.hasOwnProperty.call(holidayMemoryStorage, key)) {
                 return holidayMemoryStorage[key];
             }
+            if (!isPersistentHolidayKey(key)) return fallbackVal;
             try {
                 const v = window.localStorage.getItem(key);
                 return v === null ? fallbackVal : v === '1';
@@ -3524,6 +3531,7 @@
         function setHolidayStorage(key, val) {
             const boolVal = Boolean(val);
             holidayMemoryStorage[key] = boolVal;
+            if (!isPersistentHolidayKey(key)) return;
             try {
                 window.localStorage.setItem(key, boolVal ? '1' : '0');
             } catch (e) {}
