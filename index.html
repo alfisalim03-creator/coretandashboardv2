@@ -20,7 +20,7 @@
 /* progres-map.js: modul Peta Tunggakan Aktif untuk tab Progres Tagihan
    Butuh: Leaflet 1.9.4, leaflet.markercluster 1.5.3 (dimuat lewat ensureLeaflet), Tailwind.
    API: ProgresMap.mount(sel,{webAppUrl}) / setData(rows) / setProgresData(rows)
-        / setFilter({tipe,periode,region}) / setLoading(bool) / resetKp() / clearCache() / onShow() */
+        / setFilter({tipe,periode,tahun,region}) / setLoading(bool) / resetKp() / clearCache() / onShow() */
 (function (g) {
   'use strict';
   const LAT = [-11.2, 6.2], LNG = [94.8, 141.2];
@@ -30,7 +30,7 @@
   const GEO_MAX_ITEMS = 30;
 
   const S = { root: null, map: null, layer: null, boundaryLayer: null, box: null, cfg: {}, data: [], progresData: [], ver: 0,
-    f: { tipe: 'prepaid', periode: 'ALL', region: 'ALL' }, kp: 'ALL', kab: 'ALL', lastRankKp: null, mode: 'ringkasan',
+    f: { tipe: 'prepaid', periode: 'ALL', tahun: 'ALL', region: 'ALL' }, kp: 'ALL', kab: 'ALL', lastRankKp: null, mode: 'ringkasan',
     cache: {}, geoCache: {}, kabBounds: null, token: 0, abort: null, sig: '', fs: false, pts: [], timer: 0, hintT: 0, touch: false,
     ready: false, loading: false, _kabVer: -1, _hasKab: false };
 
@@ -421,13 +421,20 @@
   }
 
   /* ---------- data ---------- */
+  function matchPeriode(rowPeriode) {
+    const p = String(rowPeriode || '').trim();
+    if (S.f.periode !== 'ALL') return p.toLowerCase() === String(S.f.periode).trim().toLowerCase();
+    if (S.f.tahun && S.f.tahun !== 'ALL') return p.endsWith(' ' + String(S.f.tahun));
+    return true;
+  }
+
   function rows(skipKp, skipKab) {
-    const { tipe, periode, region } = S.f;
+    const { tipe, region } = S.f;
     const filterByKabCol = !skipKab && S.kp !== 'ALL' && S.kab !== 'ALL' && hasKabColumnInGrid();
     return S.data.filter((r) => {
       const t = up(r.Tipe_Layanan);
       if (tipe === 'all' ? (t !== 'PREPAID' && t !== 'POSTPAID') : t !== up(tipe)) return false;
-      if (periode !== 'ALL' && String(r.Periode || '').trim() !== String(periode).trim()) return false;
+      if (!matchPeriode(r.Periode)) return false;
       if (region !== 'ALL' && up(r.Region) !== up(region)) return false;
       if (!skipKp && S.kp !== 'ALL' && up(r.KP) !== up(S.kp)) return false;
       if (filterByKabCol && normalizeKabKey(getKabName(r)) !== normalizeKabKey(S.kab)) return false;
@@ -436,11 +443,11 @@
   }
 
   function kabRowsForSelectedKp() {
-    const { tipe, periode, region } = S.f;
+    const { tipe, region } = S.f;
     return S.progresData.filter((r) => {
       const t = up(r.Tipe_Layanan);
       if (tipe === 'all' ? (t !== 'PREPAID' && t !== 'POSTPAID') : t !== up(tipe)) return false;
-      if (periode !== 'ALL' && String(r.Periode || '').trim() !== String(periode).trim()) return false;
+      if (!matchPeriode(r.Periode)) return false;
       if (region !== 'ALL' && up(r.Region) !== up(region)) return false;
       if (up(r.KP) !== up(S.kp)) return false;
       const st = up(r.Status);
@@ -651,8 +658,9 @@
     animStat(R('sKp'), kps.size, false);
     animStat(R('sRp'), rpv, true);
     const t = S.f; const reg = t.region === 'ALL' ? 'Semua region' : t.region;
+    const perLabel = t.periode !== 'ALL' ? t.periode : (t.tahun && t.tahun !== 'ALL' ? 'Tahun ' + t.tahun : 'Semua periode');
     const extra = S.kp !== 'ALL' ? (S.kab !== 'ALL' ? ` · ${S.kp} (${S.kab})` : ` · ${S.kp}`) : '';
-    R('ctx').textContent = `${TIPE[t.tipe] || t.tipe} · ${t.periode === 'ALL' ? 'Semua periode' : t.periode} · ${reg}${extra}`;
+    R('ctx').textContent = `${TIPE[t.tipe] || t.tipe} · ${perLabel} · ${reg}${extra}`;
     return plg;
   }
 
@@ -752,6 +760,9 @@
     if (pl.truncated) notice(`Menampilkan ${num(pl.rows.length)} dari ${num(pl.totalMatched)} pelanggan. Pilih KP yang lebih spesifik agar semua titik tampil.`);
 
     let pinList = pl.rows || [];
+    if (S.f.periode === 'ALL' && S.f.tahun && S.f.tahun !== 'ALL') {
+      pinList = pinList.filter((r) => matchPeriode(r && r[3]));
+    }
     if (S.kp !== 'ALL' && S.kab !== 'ALL') {
       const targetKab = normalizeKabKey(S.kab);
       const hasExplicitKab = pinList.some((r) => r && r[8] != null && String(r[8]).trim() !== '');
@@ -792,7 +803,7 @@
   async function render(force) {
     if (!S.map || !S.ready) return;
     if (!vis()) { S.sig = ''; return; }
-    const sig = [S.f.tipe, S.f.periode, S.f.region, S.kp, S.kab, S.mode, S.ver].join('|');
+    const sig = [S.f.tipe, S.f.periode, S.f.tahun || 'ALL', S.f.region, S.kp, S.kab, S.mode, S.ver].join('|');
     if (sig === S.sig && !force) return;
     S.sig = sig;
     const my = ++S.token;
@@ -805,7 +816,7 @@
     const all = rows(true, true);
     paintKpSelect(all);
     const selectedKabObj = paintRank(all);
-    S.sig = [S.f.tipe, S.f.periode, S.f.region, S.kp, S.kab, S.mode, S.ver].join('|');
+    S.sig = [S.f.tipe, S.f.periode, S.f.tahun || 'ALL', S.f.region, S.kp, S.kab, S.mode, S.ver].join('|');
     const cur = rows();
     paintStats(cur, selectedKabObj); paintAct(); paintSeg(); paintLegend();
 
@@ -1151,6 +1162,8 @@
             #holidayParticles { transition: none !important; }
         }
 
+        select:disabled { opacity: 0.6; cursor: not-allowed; }
+
         input[type="date"] { position: relative; cursor: pointer; }
         input[type="date"]::-webkit-calendar-picker-indicator {
             position: absolute;
@@ -1161,7 +1174,7 @@
 </head>
 <body class="p-3 sm:p-6 text-slate-800">
 
-    <!-- PARTIKEL ANIMASI HARI RAYA (TIDAK MENGHALANGI KLIK) -->
+    <!-- LAPISAN PARTIKEL HARI BESAR (z-40, full viewport, tembus klik) -->
     <div id="holidayParticles" aria-hidden="true"></div>
 
     <!-- LOADING OVERLAY UTAMA -->
@@ -1178,9 +1191,6 @@
     <!-- WRAPPER DASHBOARD PROPORSIONAL -->
     <div id="dashboardWrapper" class="w-full max-w-[1440px] mx-auto space-y-4 sm:space-y-6 px-2 sm:px-6">
 
-        <!-- SLOT BANNER TEMA HARI BESAR -->
-        <div id="holidayBannerSlot" class="hidden"></div>
-
         <!-- HEADER & BADGE WAKTU UPDATE -->
         <div class="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 border-b border-slate-200 pb-4">
             <div>
@@ -1196,6 +1206,9 @@
                 </div>
             </div>
         </div>
+
+        <!-- SLOT BANNER TEMA HARI BESAR (di bawah header, tepat di atas tombol tab) -->
+        <div id="holidayBannerSlot" class="hidden"></div>
 
         <!-- TAB SWITCHER MAIN -->
         <div class="flex flex-col sm:flex-row items-center justify-between gap-3 w-full">
@@ -1225,7 +1238,7 @@
                 <div class="flex items-center justify-between">
                     <div>
                         <h3 class="text-sm font-bold text-slate-700">Filter Pencapaian</h3>
-                        <p class="text-[11px] text-slate-400">Pilih periode, region, & rentang tgl spesifik</p>
+                        <p class="text-[11px] text-slate-400">Pilih tahun, bulan, region, & rentang tgl spesifik</p>
                     </div>
                     <button onclick="resetFilter()" class="px-3 py-1.5 bg-rose-50 text-rose-600 border border-rose-200 text-xs font-semibold rounded-xl hover:bg-rose-100 transition-colors shadow-sm flex items-center gap-1.5">
                         <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
@@ -1234,18 +1247,25 @@
                         Reset Filter
                     </button>
                 </div>
-                <div class="flex flex-wrap items-center gap-2.5 pt-2 border-t border-slate-100">
-                    <select id="filterPeriodeSla" onchange="onPeriodChangeSla()" class="px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 bg-slate-50 font-semibold text-slate-700">
-                        <option value="ALL">Semua Periode</option>
-                    </select>
-                    <select id="filterRegion" onchange="applyFilter()" class="px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 bg-slate-50 font-semibold text-slate-700">
-                        <option value="ALL">Semua Region</option>
-                    </select>
-                    <div class="flex items-center gap-2 bg-white border border-slate-200 px-3.5 py-1.5 rounded-xl shadow-sm focus-within:border-indigo-500 focus-within:ring-1 focus-within:ring-indigo-500 transition-all">
-                        <span class="text-xs font-semibold text-slate-500 whitespace-nowrap">📅 Rentang:</span>
-                        <input type="date" id="startDate" onclick="try{this.showPicker();}catch(e){}" onchange="applyFilter()" class="text-sm bg-transparent border-none focus:outline-none focus:ring-0 text-slate-700 cursor-pointer font-medium w-[110px] sm:w-[120px]">
-                        <span class="text-slate-300">|</span>
-                        <input type="date" id="endDate" onclick="try{this.showPicker();}catch(e){}" onchange="applyFilter()" class="text-sm bg-transparent border-none focus:outline-none focus:ring-0 text-slate-700 cursor-pointer font-medium w-[110px] sm:w-[120px]">
+                <div class="space-y-2.5 pt-2 border-t border-slate-100">
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <select id="filterTahunSla" onchange="onYearChangeSla()" aria-label="Filter Tahun" class="px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 bg-slate-50 font-semibold text-slate-700">
+                            <option value="ALL">Semua Tahun</option>
+                        </select>
+                        <select id="filterBulanSla" onchange="onMonthChangeSla()" aria-label="Filter Bulan" disabled class="px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 bg-slate-50 font-semibold text-slate-700 disabled:opacity-60 disabled:cursor-not-allowed">
+                            <option value="ALL">Semua Bulan</option>
+                        </select>
+                        <select id="filterRegion" onchange="applyFilter()" class="px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 bg-slate-50 font-semibold text-slate-700">
+                            <option value="ALL">Semua Region</option>
+                        </select>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <div class="flex items-center gap-2 bg-white border border-slate-200 px-3.5 py-1.5 rounded-xl shadow-sm focus-within:border-indigo-500 focus-within:ring-1 focus-within:ring-indigo-500 transition-all">
+                            <span class="text-xs font-semibold text-slate-500 whitespace-nowrap">📅 Rentang:</span>
+                            <input type="date" id="startDate" onclick="try{this.showPicker();}catch(e){}" onchange="applyFilter()" class="text-sm bg-transparent border-none focus:outline-none focus:ring-0 text-slate-700 cursor-pointer font-medium w-[110px] sm:w-[120px]">
+                            <span class="text-slate-300">|</span>
+                            <input type="date" id="endDate" onclick="try{this.showPicker();}catch(e){}" onchange="applyFilter()" class="text-sm bg-transparent border-none focus:outline-none focus:ring-0 text-slate-700 cursor-pointer font-medium w-[110px] sm:w-[120px]">
+                        </div>
                     </div>
                 </div>
             </div>
@@ -1293,7 +1313,7 @@
                 <!-- KARTU ATAS: Top Kinerja Region -->
                 <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-100 flex flex-col">
                     <h3 id="regionChartTitle" class="text-sm font-semibold text-slate-700 mb-4 flex items-center gap-2">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-amber-500"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55-.47.98-.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-amber-500"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55-.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
                         Top Kinerja Region
                     </h3>
                     <div class="overflow-y-auto table-scroll" style="max-height: 420px;">
@@ -1328,7 +1348,8 @@
                 </div>
             </div>
         </div>
-<!-- WADAH 2: PROGRES TAGIHAN -->
+
+        <!-- WADAH 2: PROGRES TAGIHAN -->
         <div id="progresContainer" class="hidden space-y-4 sm:space-y-6 pb-8">
             <div class="flex flex-col items-center justify-center">
                 <div class="bg-slate-100 p-1.5 rounded-xl inline-flex w-full sm:w-auto overflow-x-auto text-sm font-semibold shadow-inner border border-slate-200 hide-scrollbar">
@@ -1342,7 +1363,7 @@
                 <div class="flex items-center justify-between">
                     <div>
                         <h3 class="text-sm font-bold text-slate-700">Filter Pencapaian</h3>
-                        <p class="text-[11px] text-slate-400">Pilih periode, region, & rentang tgl spesifik</p>
+                        <p class="text-[11px] text-slate-400">Pilih tahun, bulan, region, & rentang tgl spesifik</p>
                     </div>
                     <button onclick="resetProgresFilter()" class="px-3 py-1.5 bg-rose-50 text-rose-600 border border-rose-200 text-xs font-semibold rounded-xl hover:bg-rose-100 transition-colors shadow-sm flex items-center gap-1.5">
                         <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
@@ -1352,8 +1373,11 @@
                     </button>
                 </div>
                 <div class="flex flex-wrap items-center gap-2.5 pt-2 border-t border-slate-100">
-                    <select id="filterPeriode" onchange="onPeriodChange()" class="px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-rose-500 bg-slate-50 font-semibold text-slate-700">
-                        <option value="ALL">Semua Periode</option>
+                    <select id="filterTahun" onchange="onYearChange()" aria-label="Filter Tahun" class="px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-rose-500 bg-slate-50 font-semibold text-slate-700">
+                        <option value="ALL">Semua Tahun</option>
+                    </select>
+                    <select id="filterBulan" onchange="onMonthChange()" aria-label="Filter Bulan" disabled class="px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-rose-500 bg-slate-50 font-semibold text-slate-700 disabled:opacity-60 disabled:cursor-not-allowed">
+                        <option value="ALL">Semua Bulan</option>
                     </select>
                     <select id="progFilterRegion" onchange="applyProgresFilter()" class="px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-rose-500 bg-slate-50 font-semibold text-slate-700">
                         <option value="ALL">Semua Region</option>
@@ -1560,7 +1584,7 @@
             <!-- LEADERBOARD REGION -->
             <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
                 <h3 class="text-sm font-semibold text-slate-700 mb-4 flex items-center gap-2">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-amber-500"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55-.47.98-.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-amber-500"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55-.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
                     Leaderboard Region Tertinggi
                 </h3>
                 <div class="overflow-x-auto table-scroll">
@@ -1606,13 +1630,18 @@
         let lastMomBreakdownArgs = null;
 
         const filterState = {
-            prepaid: { periode: 'ALL', region: 'ALL', startDate: '', endDate: '' },
-            postpaid: { periode: 'ALL', region: 'ALL', startDate: '', endDate: '' },
-            all: { periode: 'ALL', region: 'ALL', startDate: '', endDate: '' }
+            prepaid: { tahun: 'ALL', bulan: 'ALL', region: 'ALL', startDate: '', endDate: '' },
+            postpaid: { tahun: 'ALL', bulan: 'ALL', region: 'ALL', startDate: '', endDate: '' },
+            all: { tahun: 'ALL', bulan: 'ALL', region: 'ALL', startDate: '', endDate: '' }
         };
 
         const bulanMap = { 'Januari': 1, 'Februari': 2, 'Maret': 3, 'April': 4, 'Mei': 5, 'Juni': 6, 'Juli': 7, 'Agustus': 8, 'September': 9, 'Oktober': 10, 'November': 11, 'Desember': 12 };
         const bulanNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+        const bulanShortMap = {
+            'Januari': 'Jan', 'Februari': 'Feb', 'Maret': 'Mar', 'April': 'Apr',
+            'Mei': 'Mei', 'Juni': 'Jun', 'Juli': 'Jul', 'Agustus': 'Agu',
+            'September': 'Sep', 'Oktober': 'Okt', 'November': 'Nov', 'Desember': 'Des'
+        };
 
         const FU_GROUPS = [
             { kw: 'tele',   rev: 'teleRev', plg: 'telePlg' },
@@ -1707,13 +1736,75 @@
 
         function parsePeriodeToDate(periodeStr) {
             if (!periodeStr) return new Date(0);
-            const parts = String(periodeStr).split(' ');
+            const parts = String(periodeStr).trim().split(/\s+/);
             if (parts.length === 2) {
-                const bulan = bulanMap[parts[0]] || 1;
-                const tahun = parseInt(parts[1]) || new Date().getFullYear();
+                const matchedBulan = bulanNames.find(b => b.toLowerCase() === parts[0].toLowerCase());
+                const bulan = matchedBulan ? bulanMap[matchedBulan] : 1;
+                const tahun = parseInt(parts[1], 10) || new Date().getFullYear();
                 return new Date(tahun, bulan - 1, 1);
             }
             return new Date(0);
+        }
+
+        function parsePeriodeParts(periodeStr) {
+            const clean = String(periodeStr || '').trim();
+            const m = /^([A-Za-z]+)\s+(\d{4})$/.exec(clean);
+            if (!m) return null;
+            const rawBulan = m[1];
+            const matchedBulan = bulanNames.find(b => b.toLowerCase() === rawBulan.toLowerCase()) || rawBulan;
+            return { bulan: matchedBulan, tahun: m[2], label: `${matchedBulan} ${m[2]}` };
+        }
+
+        function formatShortPeriode(periodeStr) {
+            const p = parsePeriodeParts(periodeStr);
+            if (!p) return String(periodeStr || '').trim();
+            const shortBulan = bulanShortMap[p.bulan] || p.bulan.slice(0, 3);
+            const shortTahun = p.tahun.slice(-2);
+            return `${shortBulan} ${shortTahun}`;
+        }
+
+        function getYearMonthMapFromPeriods(periods) {
+            const map = {};
+            periods.forEach(str => {
+                const p = parsePeriodeParts(str);
+                if (!p) return;
+                if (!map[p.tahun]) map[p.tahun] = new Set();
+                map[p.tahun].add(p.bulan);
+            });
+            return map;
+        }
+
+        function getSortedYears(ymMap) {
+            return Object.keys(ymMap).sort((a, b) => Number(b) - Number(a));
+        }
+
+        function getSortedMonths(ymMap, tahun) {
+            if (!ymMap[tahun]) return [];
+            return [...ymMap[tahun]].sort((a, b) => (bulanMap[a] || 99) - (bulanMap[b] || 99));
+        }
+
+        function getLatestYearMonth(rows) {
+            const periods = [...new Set(rows.map(r => String(r['Periode'] || '').trim()).filter(Boolean))]
+                .sort((a, b) => parsePeriodeToDate(b) - parsePeriodeToDate(a));
+            if (!periods.length) return { tahun: 'ALL', bulan: 'ALL' };
+            const p = parsePeriodeParts(periods[0]);
+            return p ? { tahun: p.tahun, bulan: p.bulan } : { tahun: 'ALL', bulan: 'ALL' };
+        }
+
+        function getLatestYearMonthSla(rows) {
+            const dates = rows.map(r => r['Tanggal']).filter(d => parseYMD(d)).sort();
+            if (!dates.length) return { tahun: 'ALL', bulan: 'ALL' };
+            const latestDt = parseYMD(dates[dates.length - 1]);
+            return { tahun: String(latestDt.getFullYear()), bulan: bulanNames[latestDt.getMonth()] };
+        }
+
+        function rowMatchesYearMonth(row, selectedYear, selectedMonth) {
+            if (selectedYear === 'ALL') return true;
+            const p = parsePeriodeParts(row['Periode']);
+            if (!p) return false;
+            if (p.tahun !== String(selectedYear)) return false;
+            if (selectedMonth === 'ALL') return true;
+            return p.bulan.toLowerCase() === String(selectedMonth).toLowerCase();
         }
 
         const formatRupiah = (angka) => {
@@ -1919,6 +2010,1278 @@
         }
 
         /* ==========================================================
+            AMBIL DATA DARI SERVER & WAKTU UPDATE
+        ========================================================== */
+        function showLoading(title, text) {
+            const overlay = document.getElementById('loadingOverlay');
+            document.getElementById('loadingTitle').textContent = title;
+            document.getElementById('loadingText').textContent = text;
+            if (overlay) overlay.classList.remove('hidden');
+        }
+
+        function hideLoading() {
+            const overlay = document.getElementById('loadingOverlay');
+            if (overlay) {
+                overlay.style.opacity = '0'; 
+                setTimeout(() => {
+                    overlay.classList.add('hidden');
+                    overlay.style.opacity = '1'; 
+                }, 300); 
+            }
+        }
+
+        function updateDisplayWaktuSync() {
+            let actualUpdateTime = "Belum ada data";
+            if (currentTab === 'progres' && allData.progres.length > 0 && allData.progres[0].Waktu_Update) {
+                actualUpdateTime = allData.progres[0].Waktu_Update + ' WIB';
+            } else if ((currentTab === 'sla3' || currentTab === 'sla4') && allData.sla3.length > 0 && allData.sla3[0].Waktu_Update) {
+                actualUpdateTime = allData.sla3[0].Waktu_Update + ' WIB';
+            }
+            document.getElementById('lastUpdatedText').textContent = actualUpdateTime;
+        }
+
+        async function fetchData(forceRefresh) {
+            const url = WEB_APP_URL + "?" + (forceRefresh ? "refresh=true&" : "") + "nocache=" + Date.now();
+            const response = await fetch(url);
+            if (!response.ok) throw new Error("HTTP " + response.status);
+            const res = await response.json();
+            if (res.error) throw new Error(res.error);
+
+            allData.sla3 = parseMatrixToObjects(res.sla3).map(row => { row['Tanggal'] = fixTimezone(row['Tanggal']); return row; });
+            allData.sla4 = parseMatrixToObjects(res.sla4).map(row => { row['Tanggal'] = fixTimezone(row['Tanggal']); return row; });
+            allData.progres = parseMatrixToObjects(res.progres).map(row => { row['Tanggal_Bayar_Saja'] = fixTimezone(row['Tanggal_Bayar_Saja']); return row; });
+
+            // Simpan & terapkan 5 hari raya bergerak langsung dari Apps Script
+            lastServerHolidays = res.hariRaya || res.hari_raya || res.holidays || null;
+            if (typeof applyHolidayTheme === 'function') {
+                applyHolidayTheme(lastServerHolidays);
+            }
+
+            const hasPeta = Array.isArray(res.petaRingkasan) && res.petaRingkasan.length > 1;
+            if (hasPeta) {
+                allData.petaRingkasan = parseMatrixToObjects(res.petaRingkasan);
+                ProgresMap.setData(allData.petaRingkasan);
+            }
+            petaState.loaded = hasPeta;
+            petaState.refresh = !!forceRefresh;
+
+            if (forceRefresh) ProgresMap.clearCache();
+            ProgresMap.setProgresData(allData.progres);
+
+            updateDisplayWaktuSync();
+        }
+
+        function ensurePetaData() {
+            if (petaState.loaded) return Promise.resolve();
+            if (petaState.promise) return petaState.promise;
+            ProgresMap.setLoading(true);
+            const url = WEB_APP_URL + "?action=petaRingkasan&" + (petaState.refresh ? "refresh=true&" : "") + "nocache=" + Date.now();
+            petaState.promise = fetch(url)
+                .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+                .then(res => {
+                    if (res && res.error) throw new Error(res.error);
+                    const matrix = Array.isArray(res) ? res : (res && res.petaRingkasan) || [];
+                    allData.petaRingkasan = parseMatrixToObjects(matrix);
+                    petaState.loaded = true;
+                    petaState.refresh = false;
+                    ProgresMap.setData(allData.petaRingkasan);
+                })
+                .catch(err => console.warn("Gagal memuat data peta:", err))
+                .finally(() => {
+                    petaState.promise = null;
+                    ProgresMap.setLoading(false);
+                });
+            return petaState.promise;
+        }
+
+        async function loadAllData() {
+            showLoading("Memuat Dashboard", "Sinkronisasi data dari server...");
+            try {
+                await fetchData(false);
+                switchTab('sla3', true);
+            } catch (error) {
+                console.error("Gagal memuat data:", error);
+                alert("Gagal memuat data dari server: " + error.message);
+            } finally {
+                requestAnimationFrame(() => hideLoading());
+            }
+        }
+
+        async function forceRefreshData() {
+            showLoading("Menyinkronkan Data", "Mengambil data terbaru...");
+            try {
+                await fetchData(true);
+                switchTab(currentTab, true);
+            } catch (error) {
+                console.error("Gagal refresh data:", error);
+                alert("Gagal menyinkronkan data: " + error.message);
+            } finally {
+                requestAnimationFrame(() => hideLoading());
+            }
+        }
+
+        function triggerActionAnimation(actionCallback) {
+            const wrapper = document.getElementById('dashboardWrapper');
+            wrapper.classList.add('is-animating');
+            setTimeout(() => {
+                try {
+                    actionCallback();
+                } finally {
+                    requestAnimationFrame(() => {
+                        wrapper.classList.remove('is-animating');
+                    });
+                }
+            }, 120);
+        }
+
+        /* ==========================================================
+            TAB UTAMA
+        ========================================================== */
+        function switchTab(tab, skipAnim = false) {
+            const runSwitch = () => {
+                currentTab = tab;
+                const btn3 = document.getElementById('btnSla3'), btnP = document.getElementById('btnProgres');
+                const slaBox = document.getElementById('slaContainer'), progBox = document.getElementById('progresContainer');
+
+                const activeSla = "flex-shrink-0 whitespace-nowrap w-auto px-5 py-3 rounded-xl font-semibold text-sm transition-all shadow-sm bg-indigo-600 text-white text-center";
+                const inactiveSla = "flex-shrink-0 whitespace-nowrap w-auto px-5 py-3 rounded-xl font-semibold text-sm transition-all shadow-sm bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 text-center";
+                const activeProg = "flex-shrink-0 whitespace-nowrap w-auto px-5 py-3 rounded-xl font-semibold text-sm transition-all shadow-sm bg-rose-500 text-white text-center flex items-center justify-center gap-2";
+                const inactiveProg = "flex-shrink-0 whitespace-nowrap w-auto px-5 py-3 rounded-xl font-semibold text-sm transition-all shadow-sm bg-white text-slate-600 border border-slate-200 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 text-center flex items-center justify-center gap-2";
+
+                btn3.className = inactiveSla; btnP.className = inactiveProg;
+
+                if (tab === 'sla3' || tab === 'sla4') {
+                    slaBox.classList.remove('hidden'); progBox.classList.add('hidden');
+                    if (tab === 'sla3') { btn3.className = activeSla; rawData = allData.sla3; }
+                    else if (tab === 'sla4') { rawData = allData.sla4; }
+
+                    const latestSla = getLatestYearMonthSla(rawData);
+                    populateSlaYearDropdown(latestSla.tahun, latestSla.bulan);
+
+                    const regions = [...new Set(rawData.map(row => row.Region).filter(Boolean))].sort();
+                    const regionSelect = document.getElementById('filterRegion');
+                    regionSelect.innerHTML = '<option value="ALL">Semua Region</option>';
+                    regions.forEach(reg => { const opt = document.createElement('option'); opt.value = reg; opt.textContent = reg; regionSelect.appendChild(opt); });
+                    regionSelect.value = 'ALL';
+
+                    applySlaPeriodDates();
+                } else if (tab === 'progres') {
+                    btnP.className = activeProg; slaBox.classList.add('hidden'); progBox.classList.remove('hidden');
+                    initProgresTab();
+                    ProgresMap.onShow();
+                }
+
+                updateDisplayWaktuSync();
+            };
+
+            if (skipAnim) {
+                runSwitch();
+            } else {
+                triggerActionAnimation(runSwitch);
+            }
+        }
+
+        /* ==========================================================
+            TAB SLA 3 & SLA 4
+        ========================================================== */
+        function setDefaultSlaDates() {
+            const dates = [...new Set(rawData.map(row => row['Tanggal']).filter(Boolean))].sort();
+            document.getElementById('startDate').value = dates.length ? dates[0] : '';
+            document.getElementById('endDate').value = dates.length ? dates[dates.length - 1] : '';
+        }
+
+        function getSlaYearMonthMap() {
+            const periods = rawData.map(row => getPeriodFromDate(row['Tanggal'])).filter(Boolean);
+            return getYearMonthMapFromPeriods(periods);
+        }
+
+        function populateSlaYearDropdown(selectedYear = 'ALL', selectedMonth = 'ALL') {
+            const ymMap = getSlaYearMonthMap();
+            const years = getSortedYears(ymMap);
+            const yearSelect = document.getElementById('filterTahunSla');
+            yearSelect.innerHTML = '<option value="ALL">Semua Tahun</option>';
+            years.forEach(y => {
+                const opt = document.createElement('option');
+                opt.value = y;
+                opt.textContent = y;
+                yearSelect.appendChild(opt);
+            });
+            const finalYear = (selectedYear !== 'ALL' && years.includes(String(selectedYear))) ? String(selectedYear) : 'ALL';
+            yearSelect.value = finalYear;
+            populateSlaMonthDropdown(finalYear, selectedMonth, ymMap);
+        }
+
+        function populateSlaMonthDropdown(selectedYear, keepMonth = 'ALL', cachedMap = null) {
+            const monthSelect = document.getElementById('filterBulanSla');
+            monthSelect.innerHTML = '<option value="ALL">Semua Bulan</option>';
+            if (selectedYear === 'ALL') {
+                monthSelect.value = 'ALL';
+                monthSelect.disabled = true;
+                return;
+            }
+            const ymMap = cachedMap || getSlaYearMonthMap();
+            const months = getSortedMonths(ymMap, selectedYear);
+            months.forEach(m => {
+                const opt = document.createElement('option');
+                opt.value = m;
+                opt.textContent = m;
+                monthSelect.appendChild(opt);
+            });
+            monthSelect.disabled = months.length === 0;
+            const matchMonth = months.find(m => m.toLowerCase() === String(keepMonth).toLowerCase());
+            monthSelect.value = matchMonth || 'ALL';
+        }
+
+        function onYearChangeSla() {
+            const selectedYear = document.getElementById('filterTahunSla').value;
+            const prevMonth = document.getElementById('filterBulanSla').value;
+            populateSlaMonthDropdown(selectedYear, prevMonth);
+            applySlaPeriodDates();
+        }
+
+        function onMonthChangeSla() {
+            applySlaPeriodDates();
+        }
+
+        function applySlaPeriodDates() {
+            const selectedYear = document.getElementById('filterTahunSla').value;
+            const selectedMonth = document.getElementById('filterBulanSla').value;
+
+            if (selectedYear === 'ALL') {
+                setDefaultSlaDates();
+                applyFilterWithoutAnimation();
+                return;
+            }
+
+            const tahun = parseInt(selectedYear, 10);
+            if (isNaN(tahun)) return;
+
+            if (selectedMonth === 'ALL') {
+                const datesInYear = rawData.map(r => r['Tanggal']).filter(d => {
+                    const dt = parseYMD(d);
+                    return dt && dt.getFullYear() === tahun;
+                }).sort();
+                document.getElementById('startDate').value = datesInYear.length ? datesInYear[0] : `${tahun}-01-01`;
+                document.getElementById('endDate').value = datesInYear.length ? datesInYear[datesInYear.length - 1] : `${tahun}-12-31`;
+            } else {
+                const bulanIdx = bulanMap[selectedMonth] - 1;
+                if (isNaN(bulanIdx)) return;
+                const startStr = toYMD(new Date(tahun, bulanIdx, 1));
+                const datesInMonth = rawData.map(r => r['Tanggal']).filter(d => {
+                    const dt = parseYMD(d);
+                    return dt && dt.getFullYear() === tahun && dt.getMonth() === bulanIdx;
+                }).sort();
+                const endStr = datesInMonth.length ? datesInMonth[datesInMonth.length - 1] : toYMD(new Date(tahun, bulanIdx + 1, 0));
+                document.getElementById('startDate').value = startStr;
+                document.getElementById('endDate').value = endStr;
+            }
+            applyFilterWithoutAnimation();
+        }
+
+        function applyFilter() {
+            applyFilterWithoutAnimation();
+        }
+
+        function applyFilterWithoutAnimation() {
+            const selectedRegion = document.getElementById('filterRegion').value;
+            const startDate = document.getElementById('startDate').value;
+            const endDate = document.getElementById('endDate').value;
+
+            const dateFiltered = rawData.filter(row =>
+                (!startDate || row['Tanggal'] >= startDate) &&
+                (!endDate || row['Tanggal'] <= endDate));
+
+            const filtered = selectedRegion === 'ALL'
+                ? dateFiltered
+                : dateFiltered.filter(r => String(r.Region || '').toUpperCase() === String(selectedRegion).toUpperCase());
+
+            renderSlaKpi(filtered);
+            renderTrenChart(filtered);
+            renderRegionChart(filtered, selectedRegion);
+            
+            lastFilteredData = filtered; 
+            renderLeaderboard(filtered);
+        }
+
+        function resetFilter() {
+            document.getElementById('filterRegion').value = 'ALL';
+            const latestSla = getLatestYearMonthSla(rawData);
+            populateSlaYearDropdown(latestSla.tahun, latestSla.bulan);
+            applySlaPeriodDates();
+        }
+
+        function sumField(rows, key) {
+            return rows.reduce((acc, r) => acc + Number(r[key] || 0), 0);
+        }
+
+        function renderSlaKpi(rows) {
+            animateCounter('totalRupiah', sumField(rows, 'Rupiah'), true);
+            animateCounter('totalTiket', sumField(rows, 'Pelanggan'), false);
+
+            FU_GROUPS.forEach(g => {
+                const sub = rows.filter(r => String(r['Type FU'] || '').toLowerCase().includes(g.kw));
+                animateCounter(g.rev, sumField(sub, 'Rupiah'), true);
+                animateCounter(g.plg, sumField(sub, 'Pelanggan'), false, 'Pelanggan');
+            });
+        }
+
+        function renderTrenChart(rows) {
+            const periods = [...new Set(rows.map(r => getPeriodFromDate(r['Tanggal'])).filter(Boolean))];
+            const daily = periods.length <= 1;
+            const map = {};
+            rows.forEach(r => {
+                const key = daily ? r['Tanggal'] : getPeriodFromDate(r['Tanggal']);
+                if (!key) return;
+                map[key] = (map[key] || 0) + Number(r['Rupiah'] || 0);
+            });
+
+            let keys, labels, fullLabels;
+            const svgIcon = `<svg class="w-4 h-4 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" /></svg>`;
+            
+            if (daily) {
+                keys = Object.keys(map).sort();
+                labels = keys.map(k => { const d = parseYMD(k); return d ? d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' }) : k; });
+                fullLabels = labels;
+                document.getElementById('trenChartTitle').innerHTML = periods.length === 1 
+                    ? `${svgIcon} Tren Pencapaian Harian - ${periods[0]}` 
+                    : `${svgIcon} Tren Pencapaian Harian`;
+            } else {
+                keys = Object.keys(map).sort((a, b) => parsePeriodeToDate(a) - parsePeriodeToDate(b));
+                fullLabels = keys;
+                labels = keys.map(k => formatShortPeriode(k));
+                document.getElementById('trenChartTitle').innerHTML = `${svgIcon} Tren Pencapaian Bulanan`;
+            }
+
+            trenChartInst = upsertChart(trenChartInst, document.getElementById('trenChart'), {
+                type: 'line',
+                data: { labels, datasets: [{ data: keys.map(k => map[k]), borderColor: '#4f46e5', backgroundColor: 'rgba(79,70,229,0.1)', borderWidth: 2, fill: true, tension: 0.3 }] },
+                options: {
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false }, 
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                title: (items) => {
+                                    if (!items || !items.length) return '';
+                                    return fullLabels[items[0].dataIndex] || items[0].label;
+                                },
+                                label: (ctx) => ' ' + formatRupiah(ctx.parsed.y)
+                            }
+                        }
+                    },
+                    scales: { y: { beginAtZero: true, ticks: { callback: (v) => formatCompact(v) } }, x: { ticks: { maxRotation: 45, minRotation: 0 } } }
+                }
+            });
+        }
+
+        function renderRegionChart(rows, selectedRegion) {
+            const isAllRegion = (String(selectedRegion || 'ALL').toUpperCase() === 'ALL');
+            const map = {};
+
+            rows.forEach(r => {
+                const groupKey = isAllRegion 
+                    ? (r['Region'] || '-') 
+                    : (r['KP'] || '-');
+                    
+                map[groupKey] = (map[groupKey] || 0) + Number(r['Rupiah'] || 0);
+            });
+
+            const sorted = Object.entries(map).sort((a, b) => b[1] - a[1]);
+            document.getElementById('regionChartHost').style.height = Math.max(320, sorted.length * 30) + 'px';
+
+            const titleEl = document.getElementById('regionChartTitle');
+            const svgTrophy = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-amber-500"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55-.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>`;
+            if (titleEl) {
+                titleEl.innerHTML = isAllRegion ? `${svgTrophy} Top Kinerja Region` : `${svgTrophy} Top Kinerja KP - Region ${escapeHtml(selectedRegion)}`;
+            }
+
+            const colors = sorted.map(() => isAllRegion ? '#6366f1' : '#10b981');
+
+            regionChartInst = upsertChart(regionChartInst, document.getElementById('regionChart'), {
+                type: 'bar',
+                data: { 
+                    labels: sorted.map(e => e[0]), 
+                    datasets: [{ data: sorted.map(e => e[1]), backgroundColor: colors, borderRadius: 4 }] 
+                },
+                options: {
+                    indexAxis: 'y',
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'y', intersect: false },
+                    plugins: { 
+                        legend: { display: false }, 
+                        tooltip: { callbacks: { label: (ctx) => ' ' + formatRupiah(ctx.parsed.x) } } 
+                    },
+                    scales: { 
+                        x: { beginAtZero: true, ticks: { callback: (v) => formatCompact(v) } }, 
+                        y: { ticks: { autoSkip: false } } 
+                    }
+                }
+            });
+            if (regionChartInst) regionChartInst.resize();
+        }
+        
+        function sortLeaderboard(col) {
+            if (lbSortCol === col) {
+                lbSortAsc = !lbSortAsc; 
+            } else {
+                lbSortCol = col;
+                lbSortAsc = false;
+            }
+            renderLeaderboard(lastFilteredData);
+        }
+
+        function renderLeaderboard(dataRows) {
+            const tbody = document.getElementById('leaderboardBody');
+            const theadRow = document.getElementById('leaderboardHeadRow');
+            if (!tbody) return;
+
+            const uniquePeriods = new Set(dataRows.map(row => getPeriodFromDate(row['Tanggal'])).filter(Boolean));
+            const monthMultiplier = uniquePeriods.size > 0 ? uniquePeriods.size : 1;
+            const isModeEfektifitas = dataRows.some(row => Number(row['Outbound'] || row['Jumlah_Outbound'] || 0) > 0);
+
+            let activeSort = lbSortCol;
+            if (activeSort === 'default') {
+                activeSort = isModeEfektifitas ? 'efektifitas' : 'capaian'; 
+            }
+
+            const stats = {};
+            dataRows.forEach(row => {
+                const agent = row['Nama Agen'] || 'Tidak Diketahui';
+                const period = getPeriodFromDate(row['Tanggal']);
+                
+                if (!stats[agent]) {
+                    stats[agent] = { regions: new Set(), plg: 0, rp: 0, monthlyOutbound: {} };
+                }
+                if (row['Region']) stats[agent].regions.add(row['Region']);
+                
+                stats[agent].plg += Number(row['Pelanggan'] || 0);
+                stats[agent].rp += Number(row['Rupiah'] || 0);
+                
+                const outboundVal = Number(row['Outbound'] || row['Jumlah_Outbound'] || 0);
+                if (period && outboundVal > 0) {
+                    stats[agent].monthlyOutbound[period] = outboundVal;
+                }
+            });
+
+            const board = Object.entries(stats)
+                .map(([agent, s]) => {
+                    let totalOutbound = 0;
+                    Object.values(s.monthlyOutbound).forEach(val => totalOutbound += val);
+                    return { agent, regions: [...s.regions].join(', ') || '-', plg: s.plg, rp: s.rp, outbound: totalOutbound };
+                })
+                .sort((a, b) => {
+                    let valA = 0, valB = 0;
+                    if (activeSort === 'outbound') {
+                        valA = a.outbound; valB = b.outbound;
+                    } else if (activeSort === 'rp' || activeSort === 'capaian') {
+                        valA = a.rp; valB = b.rp;
+                    } else if (activeSort === 'efektifitas') {
+                        valA = a.outbound > 0 ? (a.plg / a.outbound) : -1;
+                        valB = b.outbound > 0 ? (b.plg / b.outbound) : -1;
+                    }
+                    return lbSortAsc ? valA - valB : valB - valA;
+                });
+
+            const baseTargetRp = currentTab === 'sla3' ? 230000000 : 227000000;
+            const actualTargetRp = baseTargetRp * monthMultiplier;
+            
+            const getSortIcon = (colName) => {
+                if (activeSort !== colName) {
+                    return `<svg class="w-3.5 h-3.5 ml-1.5 text-slate-400 group-hover:text-slate-700 transition-colors duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M8 9l4-4 4 4m0 6l-4 4-4-4" /></svg>`;
+                }
+                return lbSortAsc 
+                    ? `<svg class="w-4 h-4 ml-1.5 text-indigo-600 drop-shadow-sm" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 15l7-7 7 7" /></svg>` 
+                    : `<svg class="w-4 h-4 ml-1.5 text-indigo-600 drop-shadow-sm" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M19 9l-7 7-7-7" /></svg>`;
+            };
+
+            const getHeaderClass = (colName, baseClass) => {
+                const isActive = activeSort === colName;
+                const activeStyle = isActive ? 'bg-indigo-50/60 text-indigo-700 shadow-[inset_0_-2px_0_#4f46e5]' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-700';
+                return `group cursor-pointer transition-all duration-200 py-3 px-3 text-[11px] sm:text-xs font-bold uppercase select-none ${baseClass} ${activeStyle}`;
+            };
+
+            if (theadRow) {
+                if (isModeEfektifitas) {
+                    theadRow.innerHTML = `
+                        <th class="py-3 px-3 text-[11px] sm:text-xs font-bold text-slate-500 uppercase w-3/12 border-b border-slate-200">Agen & Region</th>
+                        <th onclick="sortLeaderboard('outbound')" class="${getHeaderClass('outbound', 'w-2/12 border-l border-b border-slate-200')}" title="Urutkan Outbound">
+                            <div class="flex items-center justify-center">Outbound ${getSortIcon('outbound')}</div>
+                        </th>
+                        <th onclick="sortLeaderboard('rp')" class="${getHeaderClass('rp', 'w-3/12 border-l border-b border-slate-200')}" title="Urutkan Rp & Pelanggan">
+                            <div class="flex items-center justify-center">Rp & Plg ${getSortIcon('rp')}</div>
+                        </th>
+                        <th onclick="sortLeaderboard('capaian')" class="${getHeaderClass('capaian', 'w-2/12 border-l border-b border-slate-200')}" title="Urutkan Pencapaian">
+                            <div class="flex items-center justify-center">Pencapaian ${getSortIcon('capaian')}</div>
+                        </th>
+                        <th onclick="sortLeaderboard('efektifitas')" class="${getHeaderClass('efektifitas', 'w-2/12 border-l border-b border-slate-200')}" title="Urutkan Efektifitas">
+                            <div class="flex items-center justify-center">Efektifitas ${getSortIcon('efektifitas')}</div>
+                        </th>
+                    `;
+                } else {
+                    theadRow.innerHTML = `
+                        <th class="py-3 px-3 text-[11px] sm:text-xs font-bold text-slate-500 uppercase w-5/12 border-b border-slate-200">Agen & Region</th>
+                        <th onclick="sortLeaderboard('rp')" class="${getHeaderClass('rp', 'w-4/12 border-l border-b border-slate-200')}" title="Urutkan Rp & Pelanggan">
+                            <div class="flex items-center justify-center">Rp & Pelanggan ${getSortIcon('rp')}</div>
+                        </th>
+                        <th onclick="sortLeaderboard('capaian')" class="${getHeaderClass('capaian', 'w-3/12 border-l border-b border-slate-200')}" title="Urutkan Pencapaian">
+                            <div class="flex items-center justify-center">Capaian ${getSortIcon('capaian')}</div>
+                        </th>
+                    `;
+                }
+            }
+
+            const isMedalEligible = !lbSortAsc && (activeSort === 'capaian' || activeSort === 'rp' || activeSort === 'efektifitas');
+
+            const html = board.map((row, index) => {
+                const medalSvgGold = `<svg class="w-5 h-5 text-amber-400 drop-shadow-sm" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>`;
+                const medalSvgSilver = `<svg class="w-5 h-5 text-slate-400 drop-shadow-sm" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>`;
+                const medalSvgBronze = `<svg class="w-5 h-5 text-amber-700 drop-shadow-sm" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>`;
+                
+                const medal = (isMedalEligible && index === 0) ? medalSvgGold : 
+                              (isMedalEligible && index === 1) ? medalSvgSilver : 
+                              (isMedalEligible && index === 2) ? medalSvgBronze : 
+                              `<span class="text-slate-400 font-semibold w-5 inline-block text-center text-[12px]">${index + 1}</span>`;
+                
+                if (isModeEfektifitas || !theadRow) {
+                    const pctCapaian = actualTargetRp > 0 ? (row.rp / actualTargetRp) * 100 : 0;
+                    const badgeCapaian = pctCapaian >= 100 ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700";
+
+                    const pctEfektifitas = row.outbound > 0 ? (row.plg / row.outbound) * 100 : 0;
+                    const badgeEfektifitas = pctEfektifitas >= 40 ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700";
+
+                    const renderEfektifitas = row.outbound > 0 
+                        ? `<div class="inline-block px-2 py-1 rounded-md text-xs font-bold shadow-sm ${badgeEfektifitas}">${pctEfektifitas.toFixed(1)}%</div>`
+                        : `<span class="text-slate-300 font-medium">-</span>`;
+
+                    const renderOutboundTeks = row.outbound > 0 
+                        ? `<div class="text-[11px] sm:text-sm font-bold text-slate-600">${row.outbound.toLocaleString('id-ID')}</div><div class="text-[11px] text-slate-400 font-medium mt-0.5">Panggilan</div>`
+                        : `<span class="text-slate-300 font-medium">-</span>`;
+
+                    const getCellBg = (colName) => activeSort === colName ? 'bg-indigo-50/20' : '';
+
+                    return `<tr class="animate-row hover:bg-slate-50 transition-colors border-b border-slate-100 last:border-0" style="animation-delay: ${Math.min(index, 20) * 30}ms;">
+                        <td class="py-2 px-3 w-3/12">
+                            <div class="flex items-start space-x-1 sm:space-x-2">
+                                <span class="flex-shrink-0 mt-0.5">${medal}</span>
+                                <div class="pt-0.5">
+                                    <div class="font-bold text-slate-700 leading-tight text-[11px] sm:text-sm">${escapeHtml(row.agent)}</div>
+                                    <div class="text-[11px] text-slate-400 mt-0.5 line-clamp-1">${escapeHtml(row.regions)}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="py-2 px-3 w-2/12 text-center align-middle whitespace-nowrap border-l border-slate-50 ${getCellBg('outbound')}">${renderOutboundTeks}</td>
+                        <td class="py-2 px-3 w-3/12 text-center align-middle whitespace-nowrap border-l border-slate-50 ${getCellBg('rp')}">
+                            <div class="text-[11px] sm:text-sm font-semibold text-slate-700">${formatRupiah(row.rp)}</div>
+                            <div class="text-[11px] text-slate-400 font-medium mt-0.5">${row.plg.toLocaleString('id-ID')} plg</div>
+                        </td>
+                        <td class="py-2 px-3 w-2/12 text-center align-middle whitespace-nowrap border-l border-slate-50 ${getCellBg('capaian')}">
+                            <div class="inline-block px-2 py-1 rounded-md text-xs font-bold shadow-sm ${badgeCapaian}">${pctCapaian.toFixed(1)}%</div>
+                        </td>
+                        <td class="py-2 px-3 w-2/12 text-center align-middle whitespace-nowrap border-l border-slate-50 ${getCellBg('efektifitas')}">${renderEfektifitas}</td>
+                    </tr>`;
+                } else {
+                    const pct = actualTargetRp > 0 ? (row.rp / actualTargetRp) * 100 : 0;
+                    const badgeClass = pct >= 100 ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700";
+                    const getCellBg = (colName) => activeSort === colName ? 'bg-indigo-50/20' : '';
+
+                    return `<tr class="animate-row hover:bg-slate-50 transition-colors border-b border-slate-100 last:border-0" style="animation-delay: ${Math.min(index, 20) * 30}ms;">
+                        <td class="py-2 px-3 w-5/12">
+                            <div class="flex items-start space-x-2 sm:space-x-3">
+                                <span class="flex-shrink-0 mt-0.5">${medal}</span>
+                                <div class="pt-0.5">
+                                    <div class="font-bold text-slate-700 leading-tight text-[11px] sm:text-sm">${escapeHtml(row.agent)}</div>
+                                    <div class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(row.regions)}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="py-2 px-3 w-4/12 text-center align-middle whitespace-nowrap border-l border-slate-50 ${getCellBg('rp')}">
+                            <div class="text-[11px] sm:text-sm font-semibold text-slate-700">${formatRupiah(row.rp)}</div>
+                            <div class="text-[11px] text-slate-400 font-medium mt-0.5">${row.plg.toLocaleString('id-ID')} pelanggan</div>
+                        </td>
+                        <td class="py-2 px-3 w-3/12 text-right align-middle whitespace-nowrap border-l border-slate-50 ${getCellBg('capaian')}">
+                            <div class="inline-block px-2 py-1 rounded-md text-xs sm:text-sm font-bold shadow-sm ${badgeClass}">${pct.toFixed(1)}%</div>
+                        </td>
+                    </tr>`;
+                }
+            }).join('');
+
+            const colSpan = (isModeEfektifitas || !theadRow) ? 5 : 3;
+            tbody.innerHTML = html || `<tr><td colspan="${colSpan}" class="p-4 text-center text-slate-400">Belum ada data performa agen</td></tr>`;
+        }
+
+        /* ==========================================================
+            DRILL-DOWN PERBANDINGAN BULAN LALU (MoM)
+        ========================================================== */
+        function toggleMomDrilldown(forceState) {
+            isMomExpanded = typeof forceState === 'boolean' ? forceState : !isMomExpanded;
+            const panel = document.getElementById('momDrilldownPanel');
+            const chevron = document.getElementById('momChevronIcon');
+            const header = document.getElementById('momSummaryHeader');
+            if (panel) panel.classList.toggle('is-open', isMomExpanded);
+            if (chevron) chevron.style.transform = isMomExpanded ? 'rotate(180deg)' : 'rotate(0deg)';
+            if (header) header.setAttribute('aria-expanded', String(isMomExpanded));
+
+            if (isMomExpanded) {
+                animateMomTableNumbers(true);
+            }
+        }
+
+        function sortMomBreakdown(col) {
+            if (momSortCol === col) {
+                momSortAsc = !momSortAsc;
+            } else {
+                momSortCol = col;
+                momSortAsc = (col === 'name');
+            }
+            if (lastMomBreakdownArgs) renderMomBreakdown(...lastMomBreakdownArgs);
+        }
+
+        function drillDownMomRegion(regionName) {
+            const regSelect = document.getElementById('progFilterRegion');
+            if (!regSelect) return;
+            const matchOpt = [...regSelect.options].find(o => o.value.toUpperCase() === regionName.toUpperCase());
+            if (matchOpt) {
+                regSelect.value = matchOpt.value;
+                isMomExpanded = true;
+                applyProgresFilter();
+            }
+        }
+
+        function resetMomRegionFilter() {
+            const regSelect = document.getElementById('progFilterRegion');
+            if (!regSelect) return;
+            regSelect.value = 'ALL';
+            isMomExpanded = true;
+            applyProgresFilter();
+        }
+
+        function renderMomBreakdown(typeFilteredData, selectedPeriod, prevPeriod, selectedRegion, startStr, endStr, prevStartStr, prevEndStr) {
+            lastMomBreakdownArgs = [typeFilteredData, selectedPeriod, prevPeriod, selectedRegion, startStr, endStr, prevStartStr, prevEndStr];
+
+            const isRegionLevel = (String(selectedRegion || 'ALL').toUpperCase() === 'ALL');
+            const areaLabel = isRegionLevel ? 'Region' : 'KP';
+
+            const hintEl = document.getElementById('momToggleHint');
+            const titleEl = document.getElementById('momBreakdownTitle');
+            const noteEl = document.getElementById('momBreakdownNote');
+            const backRegBtn = document.getElementById('momBackRegionBtn');
+            const headEl = document.getElementById('momBreakdownHead');
+            const bodyEl = document.getElementById('momBreakdownBody');
+            const footEl = document.getElementById('momBreakdownFoot');
+
+            if (hintEl) hintEl.textContent = isRegionLevel ? 'Rincian per Region' : `Rincian per KP (${selectedRegion})`;
+            if (titleEl) titleEl.textContent = isRegionLevel
+                ? `Perbandingan Revenue Seluruh Region (${prevPeriod} vs ${selectedPeriod})`
+                : `Perbandingan Revenue per KP — Region ${selectedRegion} (${prevPeriod} vs ${selectedPeriod})`;
+            if (noteEl) noteEl.textContent = isRegionLevel
+                ? 'Klik nama Region untuk melihat rincian per KP'
+                : `Menampilkan seluruh KP pada Region ${selectedRegion}`;
+            if (backRegBtn) backRegBtn.classList.toggle('hidden', isRegionLevel);
+
+            const prevMap = {};
+            const currMap = {};
+            const prevPerLower = String(prevPeriod).trim().toLowerCase();
+            const currPerLower = String(selectedPeriod).trim().toLowerCase();
+
+            typeFilteredData.forEach(row => {
+                const reg = String(row['Region'] || '').trim().toUpperCase();
+                if (!isRegionLevel && reg !== String(selectedRegion).trim().toUpperCase()) return;
+
+                const per = String(row['Periode'] || '').trim().toLowerCase();
+                const key = isRegionLevel
+                    ? (reg || '-')
+                    : (String(row['KP'] || row['kp'] || '-').trim() || '-');
+                const rp = Number(row['Jumlah_Rupiah'] || 0);
+
+                if (per === prevPerLower && isLunasInRange(row, prevStartStr, prevEndStr)) {
+                    prevMap[key] = (prevMap[key] || 0) + rp;
+                } else if (per === currPerLower && isLunasInRange(row, startStr, endStr)) {
+                    currMap[key] = (currMap[key] || 0) + rp;
+                }
+            });
+
+            const allKeys = [...new Set([...Object.keys(prevMap), ...Object.keys(currMap)])];
+            const items = allKeys.map(name => {
+                const prevRp = prevMap[name] || 0;
+                const currRp = currMap[name] || 0;
+                const diffRp = currRp - prevRp;
+                const pct = prevRp > 0 ? (diffRp / prevRp) * 100 : (currRp > 0 ? 100 : 0);
+                return { name, prevRp, currRp, diffRp, pct };
+            });
+
+            items.sort((a, b) => {
+                let cmp = 0;
+                if (momSortCol === 'name') cmp = a.name.localeCompare(b.name, 'id');
+                else if (momSortCol === 'prev') cmp = a.prevRp - b.prevRp;
+                else if (momSortCol === 'curr') cmp = a.currRp - b.currRp;
+                else if (momSortCol === 'diff') cmp = a.diffRp - b.diffRp;
+                return momSortAsc ? cmp : -cmp;
+            });
+
+            const sortIcon = (col) => {
+                if (momSortCol !== col) return '<span class="text-slate-500 ml-1">↕</span>';
+                return momSortAsc
+                    ? '<span class="text-indigo-400 ml-1">↑</span>'
+                    : '<span class="text-indigo-400 ml-1">↓</span>';
+            };
+
+            headEl.innerHTML = `
+                <th onclick="sortMomBreakdown('name')" class="py-3 px-4 font-semibold cursor-pointer hover:bg-slate-700/60 transition-colors sticky left-0 bg-slate-800 z-10 w-[22%]">
+                    ${areaLabel} ${sortIcon('name')}
+                </th>
+                <th onclick="sortMomBreakdown('prev')" class="py-3 px-4 font-semibold text-right cursor-pointer hover:bg-slate-700/60 transition-colors whitespace-nowrap w-[24%]">
+                    Revenue ${escapeHtml(prevPeriod)} ${sortIcon('prev')}
+                </th>
+                <th onclick="sortMomBreakdown('curr')" class="py-3 px-4 font-semibold text-right cursor-pointer hover:bg-slate-700/60 transition-colors whitespace-nowrap w-[24%]">
+                    Revenue ${escapeHtml(selectedPeriod)} ${sortIcon('curr')}
+                </th>
+                <th onclick="sortMomBreakdown('diff')" class="py-3 px-4 font-semibold text-right cursor-pointer hover:bg-slate-700/60 transition-colors whitespace-nowrap w-[30%]">
+                    Selisih Revenue ${sortIcon('diff')}
+                </th>
+            `;
+
+            let grandPrev = 0, grandCurr = 0;
+
+            bodyEl.innerHTML = items.map((item, idx) => {
+                grandPrev += item.prevRp;
+                grandCurr += item.currRp;
+
+                const isPos = item.diffRp > 0;
+                const isNeg = item.diffRp < 0;
+                const diffColor = isPos ? 'text-emerald-400' : isNeg ? 'text-rose-400' : 'text-slate-300';
+                const badgeBg = isPos ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                              : isNeg ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                              : 'bg-slate-700/50 text-slate-300 border-slate-600';
+                const pctText = (item.pct >= 0 ? '+' : '-') + Math.abs(item.pct).toFixed(1) + '%';
+
+                const rowDataAttr = isRegionLevel
+                    ? `data-mom-region="${escapeHtml(item.name)}" title="Klik untuk lihat rincian KP di ${escapeHtml(item.name)}"`
+                    : '';
+                const rowCursorClass = isRegionLevel ? 'cursor-pointer group' : '';
+
+                return `<tr ${rowDataAttr} class="animate-row hover:bg-white/[0.04] transition-colors ${rowCursorClass}" style="animation-delay: ${Math.min(idx, 18) * 28}ms;">
+                    <td class="py-2.5 px-4 font-semibold text-slate-100 sticky left-0 bg-slate-900/95 group-hover:bg-slate-800/95 transition-colors">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="truncate">${escapeHtml(item.name)}</span>
+                            ${isRegionLevel ? '<span class="text-[11px] text-slate-500 group-hover:text-indigo-400 transition-colors">›</span>' : ''}
+                        </div>
+                    </td>
+                    <td class="py-2.5 px-4 text-right text-slate-300 tabular-nums whitespace-nowrap">${formatRupiah(item.prevRp)}</td>
+                    <td class="py-2.5 px-4 text-right font-semibold text-white tabular-nums whitespace-nowrap">${formatRupiah(item.currRp)}</td>
+                    <td class="py-2.5 px-4 text-right tabular-nums whitespace-nowrap">
+                        <div class="inline-flex items-center justify-end gap-2">
+                            <span class="font-bold ${diffColor}">${formatSignedCurrency(item.diffRp)}</span>
+                            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold border ${badgeBg}">${pctText}</span>
+                        </div>
+                    </td>
+                </tr>`;
+            }).join('') || `<tr><td colspan="4" class="py-5 px-4 text-center text-slate-400">Tidak ada data perbandingan untuk filter ini.</td></tr>`;
+
+            const grandDiff = grandCurr - grandPrev;
+            const grandPct = grandPrev > 0 ? (grandDiff / grandPrev) * 100 : (grandCurr > 0 ? 100 : 0);
+            const grandDiffColor = grandDiff > 0 ? 'text-emerald-400' : grandDiff < 0 ? 'text-rose-400' : 'text-slate-200';
+            const grandBadgeBg = grandDiff > 0 ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30'
+                               : grandDiff < 0 ? 'bg-rose-500/20 text-rose-300 border-rose-400/30'
+                               : 'bg-slate-700 text-slate-300 border-slate-600';
+
+            footEl.innerHTML = `
+                <tr>
+                    <td class="py-3 px-4 text-white sticky left-0 bg-slate-800 z-10">Grand Total</td>
+                    <td data-anim-type="rp" data-target="${grandPrev}" class="py-3 px-4 text-right text-slate-200 tabular-nums whitespace-nowrap">${formatRupiah(0)}</td>
+                    <td data-anim-type="rp" data-target="${grandCurr}" class="py-3 px-4 text-right text-white tabular-nums whitespace-nowrap">${formatRupiah(0)}</td>
+                    <td class="py-3 px-4 text-right tabular-nums whitespace-nowrap">
+                        <div class="inline-flex items-center justify-end gap-2">
+                            <span data-anim-type="signed-rp" data-target="${grandDiff}" class="${grandDiffColor}">${formatSignedCurrency(0)}</span>
+                            <span data-anim-type="signed-pct" data-target="${grandPct.toFixed(2)}" class="px-1.5 py-0.5 rounded text-[10px] font-bold border ${grandBadgeBg}">
+                                +0.0%
+                            </span>
+                        </div>
+                    </td>
+                </tr>
+            `;
+
+            if (isMomExpanded) animateMomTableNumbers(true);
+        }
+
+        /* ==========================================================
+            TAB PROGRES TAGIHAN
+        ========================================================== */
+        const isLunasRow = (row) => String(row['Status'] || '').trim().toUpperCase() === 'LUNAS';
+        const hasPayDate = (row) => /^\d{4}-\d{2}-\d{2}$/.test(String(row['Tanggal_Bayar_Saja'] || '').trim());
+        const inRange = (tgl, startStr, endStr) => !(startStr && tgl < startStr) && !(endStr && tgl > endStr);
+        const isLunasInRange = (row, startStr, endStr) => isLunasRow(row) && hasPayDate(row) && inRange(row['Tanggal_Bayar_Saja'], startStr, endStr);
+
+        function rowMatchesBillingType(row) {
+            const tipe = String(row['Tipe_Layanan'] || '').trim().toLowerCase();
+            if (currentBillingType === 'all') return tipe === 'prepaid' || tipe === 'postpaid';
+            return tipe === currentBillingType;
+        }
+
+        function initProgresTab() {
+            const regionSelect = document.getElementById('progFilterRegion');
+            regionSelect.innerHTML = '<option value="ALL">Semua Region</option>';
+            const regions = [...new Set(allData.progres.map(row => row['Region']).filter(Boolean))].sort();
+            regions.forEach(r => { const opt = document.createElement('option'); opt.value = r; opt.textContent = r; regionSelect.appendChild(opt); });
+            regionSelect.value = 'ALL';
+            
+            const initTypeData = allData.progres;
+            const prepaidLatest = getLatestYearMonth(initTypeData.filter(r => String(r.Tipe_Layanan).trim().toLowerCase() === 'prepaid'));
+            const postpaidLatest = getLatestYearMonth(initTypeData.filter(r => String(r.Tipe_Layanan).trim().toLowerCase() === 'postpaid'));
+
+            filterState.prepaid = { tahun: prepaidLatest.tahun, bulan: prepaidLatest.bulan, region: 'ALL', startDate: '', endDate: '' };
+            filterState.postpaid = { tahun: postpaidLatest.tahun, bulan: postpaidLatest.bulan, region: 'ALL', startDate: '', endDate: '' };
+            filterState.all = { tahun: 'ALL', bulan: 'ALL', region: 'ALL', startDate: '', endDate: '' };
+
+            const momBody = document.getElementById('momBreakdownBody');
+            if (momBody && !momBody.dataset.bound) {
+                momBody.dataset.bound = '1';
+                momBody.addEventListener('click', (e) => {
+                    const tr = e.target.closest('tr[data-mom-region]');
+                    if (tr) drillDownMomRegion(tr.dataset.momRegion);
+                });
+            }
+
+            ensureLeaflet()
+                .then(() => {
+                    ProgresMap.mount('#progresMapMount', { webAppUrl: WEB_APP_URL });
+                    ProgresMap.setProgresData(allData.progres);
+                })
+                .catch((err) => {
+                    console.error(err);
+                    const m = document.getElementById('progresMapMount');
+                    if (m && !m.firstChild) {
+                        m.innerHTML = '<div class="bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium rounded-2xl px-4 py-3">Peta gagal dimuat (Leaflet tidak bisa diunduh). Periksa koneksi atau pemblokiran unpkg.com, lalu buka tab ini lagi.</div>';
+                    }
+                });
+            ensurePetaData();
+
+            setBillingType('prepaid', false);
+        }
+
+        function setBillingType(type, animate = true) {
+            currentBillingType = type;
+            const actClass = "px-5 py-2.5 rounded-lg bg-white shadow-sm text-rose-600 transition-all flex-shrink-0 sm:flex-none text-center whitespace-nowrap";
+            const inactClass = "px-5 py-2.5 rounded-lg text-slate-500 hover:text-slate-700 transition-all flex-shrink-0 sm:flex-none text-center whitespace-nowrap";
+
+            document.getElementById('btnPrepaid').className = type === 'prepaid' ? actClass : inactClass;
+            document.getElementById('btnPostpaid').className = type === 'postpaid' ? actClass.replace('text-rose-600', 'text-indigo-600') : inactClass;
+            document.getElementById('btnAllType').className = type === 'all' ? actClass.replace('text-rose-600', 'text-sky-600') : inactClass;
+
+            const titleTarget = document.getElementById('titleTarget');
+            if (type === 'prepaid') titleTarget.textContent = "Target Tagihan Prabayar (Tgl 25)";
+            else if (type === 'postpaid') titleTarget.textContent = "Target Tagihan Pascabayar (Tgl 1)";
+            else titleTarget.textContent = "Total Keseluruhan Tagihan";
+
+            const ymMap = getProgresYearMonthMap();
+            const st = filterState[type];
+            const finalYear = populateProgresYearDropdown(st.tahun, ymMap);
+            const finalMonth = populateProgresMonthDropdown(finalYear, st.bulan, ymMap);
+            st.tahun = finalYear;
+            st.bulan = finalMonth;
+
+            document.getElementById('progFilterRegion').value = st.region;
+            document.getElementById('progStartDate').value = st.startDate;
+            document.getElementById('progEndDate').value = st.endDate;
+
+            if (animate) triggerActionAnimation(() => { applyProgresFilter(); });
+            else applyProgresFilter();
+        }
+
+        function getProgresYearMonthMap() {
+            const typeFilteredData = allData.progres.filter(rowMatchesBillingType);
+            const periods = typeFilteredData.map(row => row['Periode']).filter(Boolean);
+            return getYearMonthMapFromPeriods(periods);
+        }
+
+        function populateProgresYearDropdown(selectedYear = 'ALL', cachedMap = null) {
+            const ymMap = cachedMap || getProgresYearMonthMap();
+            const years = getSortedYears(ymMap);
+            const yearSelect = document.getElementById('filterTahun');
+            yearSelect.innerHTML = '<option value="ALL">Semua Tahun</option>';
+            years.forEach(y => {
+                const opt = document.createElement('option');
+                opt.value = y;
+                opt.textContent = y;
+                yearSelect.appendChild(opt);
+            });
+            const finalYear = (selectedYear !== 'ALL' && years.includes(String(selectedYear))) ? String(selectedYear) : 'ALL';
+            yearSelect.value = finalYear;
+            return finalYear;
+        }
+
+        function populateProgresMonthDropdown(selectedYear, keepMonth = 'ALL', cachedMap = null) {
+            const monthSelect = document.getElementById('filterBulan');
+            monthSelect.innerHTML = '<option value="ALL">Semua Bulan</option>';
+            if (selectedYear === 'ALL') {
+                monthSelect.value = 'ALL';
+                monthSelect.disabled = true;
+                return 'ALL';
+            }
+            const ymMap = cachedMap || getProgresYearMonthMap();
+            const months = getSortedMonths(ymMap, selectedYear);
+            months.forEach(m => {
+                const opt = document.createElement('option');
+                opt.value = m;
+                opt.textContent = m;
+                monthSelect.appendChild(opt);
+            });
+            monthSelect.disabled = months.length === 0;
+            const matchMonth = months.find(m => m.toLowerCase() === String(keepMonth).toLowerCase());
+            const finalMonth = matchMonth || 'ALL';
+            monthSelect.value = finalMonth;
+            return finalMonth;
+        }
+
+        function onYearChange() {
+            const selectedYear = document.getElementById('filterTahun').value;
+            const prevMonth = document.getElementById('filterBulan').value;
+            const finalMonth = populateProgresMonthDropdown(selectedYear, prevMonth);
+            filterState[currentBillingType].tahun = selectedYear;
+            filterState[currentBillingType].bulan = finalMonth;
+            applyProgresFilter();
+        }
+
+        function onMonthChange() {
+            filterState[currentBillingType].bulan = document.getElementById('filterBulan').value;
+            applyProgresFilter();
+        }
+
+        function resetProgresFilter() {
+            const typeFilteredData = allData.progres.filter(rowMatchesBillingType);
+            let defaultTahun = 'ALL', defaultBulan = 'ALL';
+            if (currentBillingType === 'prepaid' || currentBillingType === 'postpaid') {
+                const latest = getLatestYearMonth(typeFilteredData);
+                defaultTahun = latest.tahun;
+                defaultBulan = latest.bulan;
+            }
+
+            document.getElementById('progStartDate').value = '';
+            document.getElementById('progEndDate').value = '';
+            document.getElementById('progFilterRegion').value = 'ALL';
+            populateProgresYearDropdown(defaultTahun);
+            populateProgresMonthDropdown(defaultTahun, defaultBulan);
+            ProgresMap.resetKp();
+            
+            filterState[currentBillingType] = {
+                tahun: defaultTahun,
+                bulan: defaultBulan,
+                region: 'ALL',
+                startDate: '',
+                endDate: ''
+            };
+
+            applyProgresFilter();
+        }
+
+        function getPeriodTotals(periodName, regionFilter, startDt = "", endDt = "") {
+            const rows = allData.progres.filter(r =>
+                String(r['Periode'] || '').trim().toLowerCase() === String(periodName).trim().toLowerCase() &&
+                (regionFilter === 'ALL' || String(r['Region'] || '').trim().toUpperCase() === regionFilter.trim().toUpperCase()) &&
+                rowMatchesBillingType(r));
+
+            let totalPlg = 0, totalRp = 0;
+            rows.forEach(row => {
+                if (isLunasInRange(row, startDt, endDt)) {
+                    totalPlg += Number(row['Jumlah_Pelanggan'] || 0);
+                    totalRp += Number(row['Jumlah_Rupiah'] || 0);
+                }
+            });
+            return { totalPlg, totalRp };
+        }
+
+        function applyProgresFilter() {
+            const selectedYear = document.getElementById('filterTahun').value;
+            const selectedMonth = document.getElementById('filterBulan').value;
+            const selectedPeriod = (selectedYear !== 'ALL' && selectedMonth !== 'ALL')
+                ? `${selectedMonth} ${selectedYear}`
+                : 'ALL';
+            const selectedRegion = document.getElementById('progFilterRegion').value;
+            const startStr = document.getElementById('progStartDate').value;
+            const endStr = document.getElementById('progEndDate').value;
+
+            filterState[currentBillingType] = {
+                tahun: selectedYear,
+                bulan: selectedMonth,
+                region: selectedRegion,
+                startDate: startStr,
+                endDate: endStr
+            };
+
+            const typeFilteredData = allData.progres.filter(rowMatchesBillingType);
+            const boardBaseData = typeFilteredData.filter(row => rowMatchesYearMonth(row, selectedYear, selectedMonth));
+
+            let cardBaseData = boardBaseData;
+            if (selectedRegion !== 'ALL') {
+                cardBaseData = cardBaseData.filter(row => String(row['Region'] || '').trim().toUpperCase() === String(selectedRegion).trim().toUpperCase());
+            }
+
+            let gTargetPlg = 0, gTargetRp = 0, gLunasPlg = 0, gLunasRp = 0;
+            let gAktifPlg = 0, gBatalPlg = 0, gDeaktifPlg = 0, gLainPlg = 0, gLuarPlg = 0;
+
+            cardBaseData.forEach(row => {
+                const plg = Number(row['Jumlah_Pelanggan'] || 0), rp = Number(row['Jumlah_Rupiah'] || 0);
+                const statusUpper = String(row['Status'] || '').trim().toUpperCase();
+
+                gTargetPlg += plg; gTargetRp += rp;
+
+                if (isLunasInRange(row, startStr, endStr)) {
+                    gLunasPlg += plg; gLunasRp += rp;
+                } else if (isLunasRow(row)) {
+                    gLuarPlg += plg;
+                } else if (statusUpper === 'BATAL') {
+                    gBatalPlg += plg;
+                } else if (statusUpper === 'BATAL DEAKTIVASI') {
+                    gDeaktifPlg += plg;
+                } else if (statusUpper === 'BELUM BAYAR' || statusUpper === 'BELUM LUNAS') {
+                    gAktifPlg += plg;
+                } else {
+                    gLainPlg += plg;
+                }
+            });
+
+            const gSisaRp = gTargetRp - gLunasRp;
+            const gSisaPlg = gTargetPlg - gLunasPlg;
+            const pctCapaian = gTargetPlg > 0 ? (gLunasPlg / gTargetPlg) * 100 : 0;
+
+            animateCounter('progTargetRp', gTargetRp, true);
+            animateCounter('progTargetPlg', gTargetPlg, false, "Pelanggan Ditagih");
+            animateCounter('progLunasRp', gLunasRp, true);
+            animateCounter('progLunasPlg', gLunasPlg, false, "Pelanggan Lunas");
+            animateCounter('progSisaRp', Math.max(0, gSisaRp), true);
+            animateCounter('progSisaPlg', Math.max(0, gSisaPlg), false, "Pelanggan Tertunggak");
+
+            animateCounter('detAktif', gAktifPlg, false, 'Plg');
+            animateCounter('detBatal', gBatalPlg, false, 'Plg');
+            animateCounter('detDeaktif', gDeaktifPlg, false, 'Plg');
+            animateCounter('detLain', gLainPlg, false, 'Plg');
+            animateCounter('detLuar', gLuarPlg, false, 'Plg');
+            document.getElementById('rowLuar').classList.toggle('hidden', gLuarPlg === 0);
+
+            document.getElementById('labelCapaianTeks').textContent = selectedRegion === 'ALL' ? 'Nasional' : 'Region ' + selectedRegion;
+            
+            document.getElementById('progBarFill').style.width = Math.min(pctCapaian, 100).toFixed(1) + "%";
+            const barColor = pctCapaian >= 100 ? 'bg-emerald-500' : 'bg-rose-500';
+            document.getElementById('progBarFill').className = `h-5 rounded-full transition-all duration-1000 ease-out ${barColor}`;
+            const textColor = pctCapaian >= 100 ? 'text-emerald-600' : 'text-rose-600';
+            const progBarTextEl = document.getElementById('progBarText');
+            progBarTextEl.className = `text-2xl font-black tabular-nums ${textColor}`;
+            animatePercentCounter(progBarTextEl, pctCapaian, { suffix: '%', decimals: 1 });
+
+            const momBadge = document.getElementById('momBadge'), momSummaryCard = document.getElementById('momSummaryCard');
+            if (selectedPeriod !== 'ALL') {
+                const currDate = parsePeriodeToDate(selectedPeriod);
+                currDate.setMonth(currDate.getMonth() - 1);
+                const prevPeriod = `${bulanNames[currDate.getMonth()]} ${currDate.getFullYear()}`;
+
+                const allPeriodsForType = [...new Set(typeFilteredData.map(r => r['Periode']).filter(Boolean))];
+                allPeriodsForType.sort((a, b) => parsePeriodeToDate(b) - parsePeriodeToDate(a));
+                const latestPeriod = allPeriodsForType.length > 0 ? allPeriodsForType[0] : "";
+                const isLatestPeriod = (String(selectedPeriod).trim().toLowerCase() === String(latestPeriod).trim().toLowerCase());
+
+                let prevStartStr = "", prevEndStr = "";
+
+                if (startStr || endStr) {
+                    prevStartStr = startStr ? shiftMonthBack(startStr) : "";
+                    prevEndStr = endStr ? shiftMonthBack(endStr) : "";
+                } else if (isLatestPeriod) {
+                    let maxCurrentDate = "";
+                    let minCurrentDate = "";
+                    boardBaseData.forEach(r => {
+                        if (isLunasRow(r) && hasPayDate(r)) {
+                            if (!maxCurrentDate || r['Tanggal_Bayar_Saja'] > maxCurrentDate) maxCurrentDate = r['Tanggal_Bayar_Saja'];
+                            if (!minCurrentDate || r['Tanggal_Bayar_Saja'] < minCurrentDate) minCurrentDate = r['Tanggal_Bayar_Saja'];
+                        }
+                    });
+                    
+                    if (maxCurrentDate && minCurrentDate) {
+                        prevStartStr = shiftMonthBack(minCurrentDate);
+                        prevEndStr = shiftMonthBack(maxCurrentDate);
+                    }
+                }
+
+                const prevTotals = getPeriodTotals(prevPeriod, selectedRegion, prevStartStr, prevEndStr);
+                const diffPlg = gLunasPlg - prevTotals.totalPlg;
+                const diffRp = gLunasRp - prevTotals.totalRp;
+                const pctPlg = prevTotals.totalPlg > 0 ? (diffPlg / prevTotals.totalPlg) * 100 : 0;
+                const pctRp = prevTotals.totalRp > 0 ? (diffRp / prevTotals.totalRp) * 100 : 0;
+
+                const badgeSign = diffPlg >= 0 ? '▲ ' : '▼ ';
+                const badgeColor = diffPlg >= 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700';
+
+                momBadge.className = `px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1 tabular-nums ${badgeColor}`;
+                animatePercentCounter(momBadge, Math.abs(pctPlg), { prefix: badgeSign, suffix: '%', decimals: 1 });
+                momSummaryCard.classList.remove('hidden');
+
+                let subText = "";
+                if (startStr || endStr) {
+                    const sId = prevStartStr ? prevStartStr.split('-').reverse().join('/') : 'Awal';
+                    const eId = prevEndStr ? prevEndStr.split('-').reverse().join('/') : 'Akhir';
+                    subText = `Dibandingkan dengan ${prevPeriod} [Tanggal: ${sId} - ${eId}]`;
+                } else if (isLatestPeriod && prevStartStr && prevEndStr) {
+                    const sId = prevStartStr.split('-').reverse().join('/');
+                    const eId = prevEndStr.split('-').reverse().join('/');
+                    subText = `Dibandingkan dengan ${prevPeriod} [Tanggal: ${sId} - ${eId}]`;
+                } else {
+                    const siklusTeks = currentBillingType === 'prepaid' ? "(Siklus Tgl 25)" : currentBillingType === 'postpaid' ? "(Siklus Tgl 1)" : "(Gabungan)";
+                    subText = `Dibandingkan dengan ${prevPeriod} ${siklusTeks}`;
+                }
+
+                document.getElementById('momSubTitle').textContent = subText;
+
+                animateCounter('momPlgVal', prevTotals.totalPlg, false, 'Plg');
+                animateCounter('momRpVal', prevTotals.totalRp, true);
+
+                const plgBadgeEl = document.getElementById('momPlgBadge');
+                plgBadgeEl.className = `block text-[11px] font-semibold mt-0.5 tabular-nums ${diffPlg >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+                animateDiffWithPercent(plgBadgeEl, diffPlg, pctPlg, false);
+
+                const rpBadgeEl = document.getElementById('momRpBadge');
+                rpBadgeEl.className = `block text-[11px] font-semibold mt-0.5 tabular-nums ${diffRp >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+                animateDiffWithPercent(rpBadgeEl, diffRp, pctRp, true);
+
+                renderMomBreakdown(
+                    typeFilteredData,
+                    selectedPeriod,
+                    prevPeriod,
+                    selectedRegion,
+                    startStr,
+                    endStr,
+                    prevStartStr,
+                    prevEndStr
+                );
+            } else {
+                momBadge.className = 'hidden';
+                momSummaryCard.classList.add('hidden');
+                toggleMomDrilldown(false);
+            }
+
+            // Leaderboard Region
+            const regionStats = {};
+            boardBaseData.forEach(row => {
+                const reg = String(row['Region'] || '').trim().toUpperCase();
+                if (!reg) return;
+                if (!regionStats[reg]) regionStats[reg] = { targetPlg: 0, targetRp: 0, lunasPlg: 0, lunasRp: 0 };
+                const plg = Number(row['Jumlah_Pelanggan'] || 0), rp = Number(row['Jumlah_Rupiah'] || 0);
+                regionStats[reg].targetPlg += plg; regionStats[reg].targetRp += rp;
+                if (isLunasInRange(row, startStr, endStr)) {
+                    regionStats[reg].lunasPlg += plg; regionStats[reg].lunasRp += rp;
+                }
+            });
+
+            const boardData = Object.entries(regionStats)
+                .map(([reg, s]) => ({ region: reg, ...s, pct: s.targetPlg > 0 ? (s.lunasPlg / s.targetPlg) * 100 : 0 }))
+                .sort((a, b) => b.pct - a.pct);
+
+            let tbodyHtml = '';
+            const medalSvgGold = `<svg class="w-5 h-5 text-amber-400 drop-shadow-sm" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>`;
+            const medalSvgSilver = `<svg class="w-5 h-5 text-slate-400 drop-shadow-sm" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>`;
+            const medalSvgBronze = `<svg class="w-5 h-5 text-amber-700 drop-shadow-sm" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>`;
+
+            boardData.forEach((row, index) => {
+                const medal = index === 0 ? medalSvgGold : 
+                              index === 1 ? medalSvgSilver : 
+                              index === 2 ? medalSvgBronze : 
+                              `<span class="text-slate-400 font-semibold w-5 inline-block text-center text-[12px]">${index + 1}</span>`;
+                
+                const badgeClass = row.pct >= 100 ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700";
+
+                tbodyHtml += `<tr class="animate-row hover:bg-slate-50 transition-colors border-b border-slate-100 last:border-0" style="animation-delay: ${Math.min(index, 20) * 30}ms;">
+                    <td class="py-2.5 px-3 w-4/12"><div class="flex items-start space-x-2 sm:space-x-3"><span class="flex-shrink-0 mt-0.5">${medal}</span><div class="font-bold text-slate-700 leading-tight text-[11px] sm:text-sm pt-0.5">${escapeHtml(row.region)}</div></div></td>
+                    <td class="py-2.5 px-3 w-3/12 text-center align-middle whitespace-nowrap"><div class="text-[11px] sm:text-sm font-semibold text-slate-700">${row.lunasPlg.toLocaleString('id-ID')}</div><div class="text-[11px] text-slate-400 font-medium mt-0.5">dari ${row.targetPlg.toLocaleString('id-ID')}</div></td>
+                    <td class="py-2.5 px-3 w-3/12 text-center align-middle whitespace-nowrap"><div class="text-[11px] sm:text-sm font-semibold text-slate-700">${formatRupiah(row.lunasRp)}</div><div class="text-[11px] text-slate-400 font-medium mt-0.5">dari ${formatRupiah(row.targetRp)}</div></td>
+                    <td class="py-2.5 px-3 w-2/12 text-right align-middle whitespace-nowrap"><div class="inline-block px-2 py-1 rounded-md text-xs sm:text-sm font-bold shadow-sm ${badgeClass}">${row.pct.toFixed(1)}%</div></td>
+                </tr>`;
+            });
+            document.getElementById('progresBody').innerHTML = tbodyHtml || '<tr><td colspan="4" class="p-4 text-center text-slate-400">Belum ada data untuk kriteria ini</td></tr>';
+
+            renderProgresTrendChartFromData(cardBaseData, selectedPeriod, selectedRegion, startStr, endStr, selectedYear);
+            ProgresMap.setFilter({ tipe: currentBillingType, periode: selectedPeriod, tahun: selectedYear, region: selectedRegion });
+        }
+
+        function renderProgresTrendChartFromData(dataRows, selectedPeriod, selectedRegion, startStr, endStr, selectedYear = 'ALL') {
+            let chartLabels = [], fullLabels = [], chartValues = [], titleText = "";
+            const isDailyView = (selectedPeriod !== 'ALL') || (startStr !== '' || endStr !== '');
+
+            if (!isDailyView) {
+                if (selectedYear !== 'ALL') {
+                    titleText = selectedRegion !== 'ALL'
+                        ? `Tren Lunas Bulanan - Region ${selectedRegion} (${selectedYear})`
+                        : `Tren Jumlah Pelanggan Lunas Bulanan - Tahun ${selectedYear}`;
+                } else {
+                    titleText = selectedRegion !== 'ALL'
+                        ? `Tren Lunas Bulanan - Region ${selectedRegion}`
+                        : "Tren Jumlah Pelanggan Lunas Bulanan";
+                }
+                const mapBulanan = {}, sortMap = {};
+                dataRows.forEach(row => {
+                    const p = row['Periode'];
+                    if (p && isLunasInRange(row, startStr, endStr)) {
+                        mapBulanan[p] = (mapBulanan[p] || 0) + Number(row['Jumlah_Pelanggan'] || 0);
+                        sortMap[p] = parsePeriodeToDate(p);
+                    }
+                });
+                const sortedPeriods = Object.keys(mapBulanan).sort((a, b) => sortMap[a] - sortMap[b]);
+                fullLabels = sortedPeriods;
+                chartLabels = sortedPeriods.map(p => formatShortPeriode(p));
+                chartValues = sortedPeriods.map(p => mapBulanan[p]);
+            } else {
+                if (selectedPeriod !== 'ALL') {
+                    titleText = selectedRegion !== 'ALL' ? `Tren Lunas Harian - ${selectedRegion} (${selectedPeriod})` : `Tren Jumlah Pelanggan Lunas Harian - Periode ${selectedPeriod}`;
+                } else {
+                    titleText = selectedRegion !== 'ALL' ? `Tren Lunas Harian - ${selectedRegion} (Sesuai Filter Tgl)` : `Tren Jumlah Pelanggan Lunas Harian (Sesuai Filter Tgl)`;
+                }
+
+                const mapHarian = {};
+                dataRows.forEach(row => {
+                    if (isLunasInRange(row, startStr, endStr)) {
+                        const tgl = row['Tanggal_Bayar_Saja'];
+                        mapHarian[tgl] = (mapHarian[tgl] || 0) + Number(row['Jumlah_Pelanggan'] || 0);
+                    }
+                });
+                const sortedHarian = Object.keys(mapHarian).sort();
+                chartLabels = sortedHarian.map(d => {
+                    const obj = parseYMD(d);
+                    return obj ? obj.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' }) : d;
+                });
+                fullLabels = chartLabels;
+                chartValues = sortedHarian.map(d => mapHarian[d]);
+            }
+
+            const svgChartProg = `<svg class="w-4 h-4 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" /></svg>`;
+            document.getElementById('trenTitle').innerHTML = `${svgChartProg} ${escapeHtml(titleText)}`;
+
+            let lineCol = '#f43f5e', bgCol = 'rgba(244, 63, 94, 0.1)';
+            if (currentBillingType === 'postpaid') { lineCol = '#8b5cf6'; bgCol = 'rgba(139, 92, 246, 0.1)'; }
+            else if (currentBillingType === 'all') { lineCol = '#0ea5e9'; bgCol = 'rgba(14, 165, 233, 0.1)'; }
+
+            progresTrenChartInst = upsertChart(progresTrenChartInst, document.getElementById('progresTrenChart'), {
+                type: 'line',
+                data: { labels: chartLabels, datasets: [{ data: chartValues, borderColor: lineCol, backgroundColor: bgCol, borderWidth: 2, fill: true, tension: 0.3 }] },
+                options: {
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false }, 
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                title: (items) => {
+                                    if (!items || !items.length) return '';
+                                    return fullLabels[items[0].dataIndex] || items[0].label;
+                                },
+                                label: (context) => ' ' + context.parsed.y.toLocaleString('id-ID') + ' Pelanggan'
+                            }
+                        }
+                    },
+                    scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { ticks: { maxRotation: 45, minRotation: 0 } } }
+                }
+            });
+        }
+
+        // State data tanggal hari raya bergerak dari Apps Script (res.hariRaya)
+        let lastServerHolidays = null;
+
+        /* ==========================================================
             MESIN TEMA HARI BESAR INDONESIA (SESUAI PREVIEW HTML)
             - 2 Hari Raya Tetap Masehi: Natal (25 Des), Tahun Baru (1 Jan)
             - 5 Hari Raya Bergerak dari Apps Script (res.hariRaya):
@@ -1927,28 +3290,6 @@
               seluruh animasi partikel
             - Nyepi tetap hening (tanpa partikel bergerak)
         ========================================================== */
-        // Data tanggal hari raya bergerak dari Apps Script (res.holidayDates / res.hariRaya)
-        let lastServerHolidays = null;
-
-        // Tanggal default hari raya bergerak (dipakai bila Apps Script belum mengirim tanggalnya)
-        // Verifikasi & sesuaikan kembali tiap tahun mengikuti SKB 3 Menteri terbaru.
-        const HOLIDAY_DEFAULT_MOVABLE = {
-            2026: {
-                imlek: '2026-02-17',
-                nyepi: '2026-03-19',
-                idulfitri: '2026-03-20',
-                waisak: '2026-05-31',
-                iduladha: '2026-05-27'
-            },
-            2027: {
-                imlek: '2027-02-06',
-                nyepi: '2027-03-09',
-                idulfitri: '2027-03-10',
-                waisak: '2027-05-20',
-                iduladha: '2027-05-17'
-            }
-        };
-
         let currentActiveHoliday = null;
         let lastHolidaySignature = '';
         const holidayMemoryStorage = {};
@@ -2116,10 +3457,6 @@
                 });
             } else if (typeof serverData === 'object') {
                 Object.entries(serverData).forEach(([rawKey, val]) => {
-                    if (/^\d{4}$/.test(String(rawKey)) && val && typeof val === 'object' && !Array.isArray(val)) {
-                        Object.entries(val).forEach(([k2, v2]) => addDate(mapHolidayKey(k2), v2));
-                        return;
-                    }
                     const key = mapHolidayKey(rawKey);
                     if (Array.isArray(val)) {
                         val.forEach(v => addDate(key, v));
@@ -2144,14 +3481,8 @@
                         { year: today.year,     month: cfg.fixed.month, day: cfg.fixed.day },
                         { year: today.year + 1, month: cfg.fixed.month, day: cfg.fixed.day }
                     );
-                } else {
-                    const fromServer = dynamicMap[cfg.id] || [];
-                    fromServer.forEach(dt => datesToCheck.push(dt));
-                    Object.keys(HOLIDAY_DEFAULT_MOVABLE).forEach(yr => {
-                        const raw = HOLIDAY_DEFAULT_MOVABLE[yr][cfg.id];
-                        const parsed = parseHolidayDateParts(raw);
-                        if (parsed && !fromServer.some(dt => dt.year === parsed.year)) datesToCheck.push(parsed);
-                    });
+                } else if (dynamicMap[cfg.id]) {
+                    dynamicMap[cfg.id].forEach(dt => datesToCheck.push(dt));
                 }
 
                 datesToCheck.forEach(dt => {
@@ -2567,1126 +3898,8 @@
             renderHolidayParticles(active);
         }
 
-        /* ==========================================================
-            AMBIL DATA DARI SERVER & WAKTU UPDATE
-        ========================================================== */
-        function showLoading(title, text) {
-            const overlay = document.getElementById('loadingOverlay');
-            document.getElementById('loadingTitle').textContent = title;
-            document.getElementById('loadingText').textContent = text;
-            if (overlay) overlay.classList.remove('hidden');
-        }
-
-        function hideLoading() {
-            const overlay = document.getElementById('loadingOverlay');
-            if (overlay) {
-                overlay.style.opacity = '0'; 
-                setTimeout(() => {
-                    overlay.classList.add('hidden');
-                    overlay.style.opacity = '1'; 
-                }, 300); 
-            }
-        }
-
-        function updateDisplayWaktuSync() {
-            let actualUpdateTime = "Belum ada data";
-            if (currentTab === 'progres' && allData.progres.length > 0 && allData.progres[0].Waktu_Update) {
-                actualUpdateTime = allData.progres[0].Waktu_Update + ' WIB';
-            } else if ((currentTab === 'sla3' || currentTab === 'sla4') && allData.sla3.length > 0 && allData.sla3[0].Waktu_Update) {
-                actualUpdateTime = allData.sla3[0].Waktu_Update + ' WIB';
-            }
-            document.getElementById('lastUpdatedText').textContent = actualUpdateTime;
-        }
-
-        async function fetchData(forceRefresh) {
-            const url = WEB_APP_URL + "?" + (forceRefresh ? "refresh=true&" : "") + "nocache=" + Date.now();
-            const response = await fetch(url);
-            if (!response.ok) throw new Error("HTTP " + response.status);
-            const res = await response.json();
-            if (res.error) throw new Error(res.error);
-
-            allData.sla3 = parseMatrixToObjects(res.sla3).map(row => { row['Tanggal'] = fixTimezone(row['Tanggal']); return row; });
-            allData.sla4 = parseMatrixToObjects(res.sla4).map(row => { row['Tanggal'] = fixTimezone(row['Tanggal']); return row; });
-            allData.progres = parseMatrixToObjects(res.progres).map(row => { row['Tanggal_Bayar_Saja'] = fixTimezone(row['Tanggal_Bayar_Saja']); return row; });
-
-            // Simpan & terapkan hari raya bergerak langsung dari Apps Script
-            lastServerHolidays = res.holidayDates || res.hariRaya || res.hari_raya || res.holidays || null;
-            if (lastServerHolidays) {
-                applyHolidayTheme(lastServerHolidays);
-            }
-
-            const hasPeta = Array.isArray(res.petaRingkasan) && res.petaRingkasan.length > 1;
-            if (hasPeta) {
-                allData.petaRingkasan = parseMatrixToObjects(res.petaRingkasan);
-                ProgresMap.setData(allData.petaRingkasan);
-            }
-            petaState.loaded = hasPeta;
-            petaState.refresh = !!forceRefresh;
-
-            if (forceRefresh) ProgresMap.clearCache();
-            ProgresMap.setProgresData(allData.progres);
-
-            updateDisplayWaktuSync();
-        }
-
-        function ensurePetaData() {
-            if (petaState.loaded) return Promise.resolve();
-            if (petaState.promise) return petaState.promise;
-            ProgresMap.setLoading(true);
-            const url = WEB_APP_URL + "?action=petaRingkasan&" + (petaState.refresh ? "refresh=true&" : "") + "nocache=" + Date.now();
-            petaState.promise = fetch(url)
-                .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
-                .then(res => {
-                    if (res && res.error) throw new Error(res.error);
-                    const matrix = Array.isArray(res) ? res : (res && res.petaRingkasan) || [];
-                    allData.petaRingkasan = parseMatrixToObjects(matrix);
-                    petaState.loaded = true;
-                    petaState.refresh = false;
-                    ProgresMap.setData(allData.petaRingkasan);
-                })
-                .catch(err => console.warn("Gagal memuat data peta:", err))
-                .finally(() => {
-                    petaState.promise = null;
-                    ProgresMap.setLoading(false);
-                });
-            return petaState.promise;
-        }
-
-        async function loadAllData() {
-            showLoading("Memuat Dashboard", "Sinkronisasi data dari server...");
-            try {
-                await fetchData(false);
-                switchTab('sla3', true);
-            } catch (error) {
-                console.error("Gagal memuat data:", error);
-                alert("Gagal memuat data dari server: " + error.message);
-            } finally {
-                requestAnimationFrame(() => hideLoading());
-            }
-        }
-
-        async function forceRefreshData() {
-            showLoading("Menyinkronkan Data", "Mengambil data terbaru...");
-            try {
-                await fetchData(true);
-                switchTab(currentTab, true);
-            } catch (error) {
-                console.error("Gagal refresh data:", error);
-                alert("Gagal menyinkronkan data: " + error.message);
-            } finally {
-                requestAnimationFrame(() => hideLoading());
-            }
-        }
-
-        function triggerActionAnimation(actionCallback) {
-            const wrapper = document.getElementById('dashboardWrapper');
-            wrapper.classList.add('is-animating');
-            setTimeout(() => {
-                try {
-                    actionCallback();
-                } finally {
-                    requestAnimationFrame(() => {
-                        wrapper.classList.remove('is-animating');
-                    });
-                }
-            }, 120);
-        }
-
-        /* ==========================================================
-            TAB UTAMA
-        ========================================================== */
-        function switchTab(tab, skipAnim = false) {
-            const runSwitch = () => {
-                currentTab = tab;
-                const btn3 = document.getElementById('btnSla3'), btnP = document.getElementById('btnProgres');
-                const slaBox = document.getElementById('slaContainer'), progBox = document.getElementById('progresContainer');
-
-                const activeSla = "flex-shrink-0 whitespace-nowrap w-auto px-5 py-3 rounded-xl font-semibold text-sm transition-all shadow-sm bg-indigo-600 text-white text-center";
-                const inactiveSla = "flex-shrink-0 whitespace-nowrap w-auto px-5 py-3 rounded-xl font-semibold text-sm transition-all shadow-sm bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 text-center";
-                const activeProg = "flex-shrink-0 whitespace-nowrap w-auto px-5 py-3 rounded-xl font-semibold text-sm transition-all shadow-sm bg-rose-500 text-white text-center flex items-center justify-center gap-2";
-                const inactiveProg = "flex-shrink-0 whitespace-nowrap w-auto px-5 py-3 rounded-xl font-semibold text-sm transition-all shadow-sm bg-white text-slate-600 border border-slate-200 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 text-center flex items-center justify-center gap-2";
-
-                btn3.className = inactiveSla; btnP.className = inactiveProg;
-
-                if (tab === 'sla3' || tab === 'sla4') {
-                    slaBox.classList.remove('hidden'); progBox.classList.add('hidden');
-                    if (tab === 'sla3') { btn3.className = activeSla; rawData = allData.sla3; }
-
-                    const periodSelect = document.getElementById('filterPeriodeSla');
-                    periodSelect.innerHTML = '<option value="ALL">Semua Periode</option>';
-                    const periods = [...new Set(rawData.map(row => getPeriodFromDate(row['Tanggal'])).filter(Boolean))];
-                    periods.sort((a, b) => parsePeriodeToDate(b) - parsePeriodeToDate(a));
-                    periods.forEach(p => { const opt = document.createElement('option'); opt.value = p; opt.textContent = p; periodSelect.appendChild(opt); });
-                    periodSelect.value = 'ALL';
-
-                    const regions = [...new Set(rawData.map(row => row.Region).filter(Boolean))].sort();
-                    const regionSelect = document.getElementById('filterRegion');
-                    regionSelect.innerHTML = '<option value="ALL">Semua Region</option>';
-                    regions.forEach(reg => { const opt = document.createElement('option'); opt.value = reg; opt.textContent = reg; regionSelect.appendChild(opt); });
-                    regionSelect.value = 'ALL';
-
-                    setDefaultSlaDates();
-                    applyFilterWithoutAnimation();
-                } else if (tab === 'progres') {
-                    btnP.className = activeProg; slaBox.classList.add('hidden'); progBox.classList.remove('hidden');
-                    initProgresTab();
-                    ProgresMap.onShow();
-                }
-
-                updateDisplayWaktuSync();
-            };
-
-            if (skipAnim) {
-                runSwitch();
-            } else {
-                triggerActionAnimation(runSwitch);
-            }
-        }
-
-        /* ==========================================================
-            TAB SLA 3 & SLA 4
-        ========================================================== */
-        function setDefaultSlaDates() {
-            const dates = [...new Set(rawData.map(row => row['Tanggal']).filter(Boolean))].sort();
-            document.getElementById('startDate').value = dates.length ? dates[0] : '';
-            document.getElementById('endDate').value = dates.length ? dates[dates.length - 1] : '';
-        }
-
-        function onPeriodChangeSla() {
-            const selectedPeriod = document.getElementById('filterPeriodeSla').value;
-            if (selectedPeriod === 'ALL') { resetFilter(); return; }
-            const parts = selectedPeriod.split(' ');
-            if (parts.length !== 2) return;
-            const bulanIdx = bulanMap[parts[0]] - 1;
-            const tahun = parseInt(parts[1]);
-            if (isNaN(bulanIdx) || isNaN(tahun)) return;
-
-            const startStr = toYMD(new Date(tahun, bulanIdx, 1));
-            const datesInMonth = rawData.map(r => r['Tanggal']).filter(d => {
-                const dt = parseYMD(d);
-                return dt && dt.getFullYear() === tahun && dt.getMonth() === bulanIdx;
-            }).sort();
-            const endStr = datesInMonth.length ? datesInMonth[datesInMonth.length - 1] : toYMD(new Date(tahun, bulanIdx + 1, 0));
-
-            document.getElementById('startDate').value = startStr;
-            document.getElementById('endDate').value = endStr;
-            applyFilterWithoutAnimation();
-        }
-
-        function applyFilter() {
-            applyFilterWithoutAnimation();
-        }
-
-        function applyFilterWithoutAnimation() {
-            const selectedRegion = document.getElementById('filterRegion').value;
-            const startDate = document.getElementById('startDate').value;
-            const endDate = document.getElementById('endDate').value;
-
-            const dateFiltered = rawData.filter(row =>
-                (!startDate || row['Tanggal'] >= startDate) &&
-                (!endDate || row['Tanggal'] <= endDate));
-
-            const filtered = selectedRegion === 'ALL'
-                ? dateFiltered
-                : dateFiltered.filter(r => String(r.Region || '').toUpperCase() === String(selectedRegion).toUpperCase());
-
-            renderSlaKpi(filtered);
-            renderTrenChart(filtered);
-            renderRegionChart(filtered, selectedRegion);
-            
-            lastFilteredData = filtered; 
-            renderLeaderboard(filtered);
-        }
-
-        function resetFilter() {
-            document.getElementById('filterRegion').value = 'ALL';
-            document.getElementById('filterPeriodeSla').value = 'ALL';
-            setDefaultSlaDates();
-            applyFilterWithoutAnimation();
-        }
-
-        function sumField(rows, key) {
-            return rows.reduce((acc, r) => acc + Number(r[key] || 0), 0);
-        }
-
-        function renderSlaKpi(rows) {
-            animateCounter('totalRupiah', sumField(rows, 'Rupiah'), true);
-            animateCounter('totalTiket', sumField(rows, 'Pelanggan'), false);
-
-            FU_GROUPS.forEach(g => {
-                const sub = rows.filter(r => String(r['Type FU'] || '').toLowerCase().includes(g.kw));
-                animateCounter(g.rev, sumField(sub, 'Rupiah'), true);
-                animateCounter(g.plg, sumField(sub, 'Pelanggan'), false, 'Pelanggan');
-            });
-        }
-
-        function renderTrenChart(rows) {
-            const periods = [...new Set(rows.map(r => getPeriodFromDate(r['Tanggal'])).filter(Boolean))];
-            const daily = periods.length <= 1;
-            const map = {};
-            rows.forEach(r => {
-                const key = daily ? r['Tanggal'] : getPeriodFromDate(r['Tanggal']);
-                if (!key) return;
-                map[key] = (map[key] || 0) + Number(r['Rupiah'] || 0);
-            });
-
-            let keys, labels;
-            const svgIcon = `<svg class="w-4 h-4 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" /></svg>`;
-            
-            if (daily) {
-                keys = Object.keys(map).sort();
-                labels = keys.map(k => { const d = parseYMD(k); return d ? d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' }) : k; });
-                document.getElementById('trenChartTitle').innerHTML = periods.length === 1 
-                    ? `${svgIcon} Tren Pencapaian Harian - ${periods[0]}` 
-                    : `${svgIcon} Tren Pencapaian Harian`;
-            } else {
-                keys = Object.keys(map).sort((a, b) => parsePeriodeToDate(a) - parsePeriodeToDate(b));
-                labels = keys;
-                document.getElementById('trenChartTitle').innerHTML = `${svgIcon} Tren Pencapaian Bulanan`;
-            }
-
-            trenChartInst = upsertChart(trenChartInst, document.getElementById('trenChart'), {
-                type: 'line',
-                data: { labels, datasets: [{ data: keys.map(k => map[k]), borderColor: '#4f46e5', backgroundColor: 'rgba(79,70,229,0.1)', borderWidth: 2, fill: true, tension: 0.3 }] },
-                options: {
-                    maintainAspectRatio: false,
-                    interaction: { mode: 'index', intersect: false }, 
-                    plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => ' ' + formatRupiah(ctx.parsed.y) } } },
-                    scales: { y: { beginAtZero: true, ticks: { callback: (v) => formatCompact(v) } }, x: { ticks: { maxRotation: 45, minRotation: 45 } } }
-                }
-            });
-        }
-
-        function renderRegionChart(rows, selectedRegion) {
-            const isAllRegion = (String(selectedRegion || 'ALL').toUpperCase() === 'ALL');
-            const map = {};
-
-            rows.forEach(r => {
-                const groupKey = isAllRegion 
-                    ? (r['Region'] || '-') 
-                    : (r['KP'] || '-');
-                    
-                map[groupKey] = (map[groupKey] || 0) + Number(r['Rupiah'] || 0);
-            });
-
-            const sorted = Object.entries(map).sort((a, b) => b[1] - a[1]);
-            document.getElementById('regionChartHost').style.height = Math.max(320, sorted.length * 30) + 'px';
-
-            const titleEl = document.getElementById('regionChartTitle');
-            const svgTrophy = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-amber-500"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55-.47.98-.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>`;
-            if (titleEl) {
-                titleEl.innerHTML = isAllRegion ? `${svgTrophy} Top Kinerja Region` : `${svgTrophy} Top Kinerja KP - Region ${escapeHtml(selectedRegion)}`;
-            }
-
-            const colors = sorted.map(() => isAllRegion ? '#6366f1' : '#10b981');
-
-            regionChartInst = upsertChart(regionChartInst, document.getElementById('regionChart'), {
-                type: 'bar',
-                data: { 
-                    labels: sorted.map(e => e[0]), 
-                    datasets: [{ data: sorted.map(e => e[1]), backgroundColor: colors, borderRadius: 4 }] 
-                },
-                options: {
-                    indexAxis: 'y',
-                    maintainAspectRatio: false,
-                    interaction: { mode: 'y', intersect: false },
-                    plugins: { 
-                        legend: { display: false }, 
-                        tooltip: { callbacks: { label: (ctx) => ' ' + formatRupiah(ctx.parsed.x) } } 
-                    },
-                    scales: { 
-                        x: { beginAtZero: true, ticks: { callback: (v) => formatCompact(v) } }, 
-                        y: { ticks: { autoSkip: false } } 
-                    }
-                }
-            });
-            if (regionChartInst) regionChartInst.resize();
-        }
-        
-        function sortLeaderboard(col) {
-            if (lbSortCol === col) {
-                lbSortAsc = !lbSortAsc; 
-            } else {
-                lbSortCol = col;
-                lbSortAsc = false;
-            }
-            renderLeaderboard(lastFilteredData);
-        }
-
-        function renderLeaderboard(dataRows) {
-            const tbody = document.getElementById('leaderboardBody');
-            const theadRow = document.getElementById('leaderboardHeadRow');
-            if (!tbody) return;
-
-            const uniquePeriods = new Set(dataRows.map(row => getPeriodFromDate(row['Tanggal'])).filter(Boolean));
-            const monthMultiplier = uniquePeriods.size > 0 ? uniquePeriods.size : 1;
-            const isModeEfektifitas = dataRows.some(row => Number(row['Outbound'] || row['Jumlah_Outbound'] || 0) > 0);
-
-            let activeSort = lbSortCol;
-            if (activeSort === 'default') {
-                activeSort = isModeEfektifitas ? 'efektifitas' : 'capaian'; 
-            }
-
-            const stats = {};
-            dataRows.forEach(row => {
-                const agent = row['Nama Agen'] || 'Tidak Diketahui';
-                const period = getPeriodFromDate(row['Tanggal']);
-                
-                if (!stats[agent]) {
-                    stats[agent] = { regions: new Set(), plg: 0, rp: 0, monthlyOutbound: {} };
-                }
-                if (row['Region']) stats[agent].regions.add(row['Region']);
-                
-                stats[agent].plg += Number(row['Pelanggan'] || 0);
-                stats[agent].rp += Number(row['Rupiah'] || 0);
-                
-                const outboundVal = Number(row['Outbound'] || row['Jumlah_Outbound'] || 0);
-                if (period && outboundVal > 0) {
-                    stats[agent].monthlyOutbound[period] = outboundVal;
-                }
-            });
-
-            const board = Object.entries(stats)
-                .map(([agent, s]) => {
-                    let totalOutbound = 0;
-                    Object.values(s.monthlyOutbound).forEach(val => totalOutbound += val);
-                    return { agent, regions: [...s.regions].join(', ') || '-', plg: s.plg, rp: s.rp, outbound: totalOutbound };
-                })
-                .sort((a, b) => {
-                    let valA = 0, valB = 0;
-                    if (activeSort === 'outbound') {
-                        valA = a.outbound; valB = b.outbound;
-                    } else if (activeSort === 'rp' || activeSort === 'capaian') {
-                        valA = a.rp; valB = b.rp;
-                    } else if (activeSort === 'efektifitas') {
-                        valA = a.outbound > 0 ? (a.plg / a.outbound) : -1;
-                        valB = b.outbound > 0 ? (b.plg / b.outbound) : -1;
-                    }
-                    return lbSortAsc ? valA - valB : valB - valA;
-                });
-
-            const baseTargetRp = currentTab === 'sla3' ? 230000000 : 227000000;
-            const actualTargetRp = baseTargetRp * monthMultiplier;
-            
-            const getSortIcon = (colName) => {
-                if (activeSort !== colName) {
-                    return `<svg class="w-3.5 h-3.5 ml-1.5 text-slate-400 group-hover:text-slate-700 transition-colors duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M8 9l4-4 4 4m0 6l-4 4-4-4" /></svg>`;
-                }
-                return lbSortAsc 
-                    ? `<svg class="w-4 h-4 ml-1.5 text-indigo-600 drop-shadow-sm" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 15l7-7 7 7" /></svg>` 
-                    : `<svg class="w-4 h-4 ml-1.5 text-indigo-600 drop-shadow-sm" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M19 9l-7 7-7-7" /></svg>`;
-            };
-
-            const getHeaderClass = (colName, baseClass) => {
-                const isActive = activeSort === colName;
-                const activeStyle = isActive ? 'bg-indigo-50/60 text-indigo-700 shadow-[inset_0_-2px_0_#4f46e5]' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-700';
-                return `group cursor-pointer transition-all duration-200 py-3 px-3 text-[11px] sm:text-xs font-bold uppercase select-none ${baseClass} ${activeStyle}`;
-            };
-
-            if (theadRow) {
-                if (isModeEfektifitas) {
-                    theadRow.innerHTML = `
-                        <th class="py-3 px-3 text-[11px] sm:text-xs font-bold text-slate-500 uppercase w-3/12 border-b border-slate-200">Agen & Region</th>
-                        <th onclick="sortLeaderboard('outbound')" class="${getHeaderClass('outbound', 'w-2/12 border-l border-b border-slate-200')}" title="Urutkan Outbound">
-                            <div class="flex items-center justify-center">Outbound ${getSortIcon('outbound')}</div>
-                        </th>
-                        <th onclick="sortLeaderboard('rp')" class="${getHeaderClass('rp', 'w-3/12 border-l border-b border-slate-200')}" title="Urutkan Rp & Pelanggan">
-                            <div class="flex items-center justify-center">Rp & Plg ${getSortIcon('rp')}</div>
-                        </th>
-                        <th onclick="sortLeaderboard('capaian')" class="${getHeaderClass('capaian', 'w-2/12 border-l border-b border-slate-200')}" title="Urutkan Pencapaian">
-                            <div class="flex items-center justify-center">Pencapaian ${getSortIcon('capaian')}</div>
-                        </th>
-                        <th onclick="sortLeaderboard('efektifitas')" class="${getHeaderClass('efektifitas', 'w-2/12 border-l border-b border-slate-200')}" title="Urutkan Efektifitas">
-                            <div class="flex items-center justify-center">Efektifitas ${getSortIcon('efektifitas')}</div>
-                        </th>
-                    `;
-                } else {
-                    theadRow.innerHTML = `
-                        <th class="py-3 px-3 text-[11px] sm:text-xs font-bold text-slate-500 uppercase w-5/12 border-b border-slate-200">Agen & Region</th>
-                        <th onclick="sortLeaderboard('rp')" class="${getHeaderClass('rp', 'w-4/12 border-l border-b border-slate-200')}" title="Urutkan Rp & Pelanggan">
-                            <div class="flex items-center justify-center">Rp & Pelanggan ${getSortIcon('rp')}</div>
-                        </th>
-                        <th onclick="sortLeaderboard('capaian')" class="${getHeaderClass('capaian', 'w-3/12 border-l border-b border-slate-200')}" title="Urutkan Pencapaian">
-                            <div class="flex items-center justify-center">Capaian ${getSortIcon('capaian')}</div>
-                        </th>
-                    `;
-                }
-            }
-
-            const isMedalEligible = !lbSortAsc && (activeSort === 'capaian' || activeSort === 'rp' || activeSort === 'efektifitas');
-
-            const html = board.map((row, index) => {
-                const medalSvgGold = `<svg class="w-5 h-5 text-amber-400 drop-shadow-sm" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>`;
-                const medalSvgSilver = `<svg class="w-5 h-5 text-slate-400 drop-shadow-sm" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>`;
-                const medalSvgBronze = `<svg class="w-5 h-5 text-amber-700 drop-shadow-sm" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>`;
-                
-                const medal = (isMedalEligible && index === 0) ? medalSvgGold : 
-                              (isMedalEligible && index === 1) ? medalSvgSilver : 
-                              (isMedalEligible && index === 2) ? medalSvgBronze : 
-                              `<span class="text-slate-400 font-semibold w-5 inline-block text-center text-[12px]">${index + 1}</span>`;
-                
-                if (isModeEfektifitas || !theadRow) {
-                    const pctCapaian = actualTargetRp > 0 ? (row.rp / actualTargetRp) * 100 : 0;
-                    const badgeCapaian = pctCapaian >= 100 ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700";
-
-                    const pctEfektifitas = row.outbound > 0 ? (row.plg / row.outbound) * 100 : 0;
-                    const badgeEfektifitas = pctEfektifitas >= 40 ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700";
-
-                    const renderEfektifitas = row.outbound > 0 
-                        ? `<div class="inline-block px-2 py-1 rounded-md text-xs font-bold shadow-sm ${badgeEfektifitas}">${pctEfektifitas.toFixed(1)}%</div>`
-                        : `<span class="text-slate-300 font-medium">-</span>`;
-
-                    const renderOutboundTeks = row.outbound > 0 
-                        ? `<div class="text-[11px] sm:text-sm font-bold text-slate-600">${row.outbound.toLocaleString('id-ID')}</div><div class="text-[11px] text-slate-400 font-medium mt-0.5">Panggilan</div>`
-                        : `<span class="text-slate-300 font-medium">-</span>`;
-
-                    const getCellBg = (colName) => activeSort === colName ? 'bg-indigo-50/20' : '';
-
-                    return `<tr class="animate-row hover:bg-slate-50 transition-colors border-b border-slate-100 last:border-0" style="animation-delay: ${Math.min(index, 20) * 30}ms;">
-                        <td class="py-2 px-3 w-3/12">
-                            <div class="flex items-start space-x-1 sm:space-x-2">
-                                <span class="flex-shrink-0 mt-0.5">${medal}</span>
-                                <div class="pt-0.5">
-                                    <div class="font-bold text-slate-700 leading-tight text-[11px] sm:text-sm">${escapeHtml(row.agent)}</div>
-                                    <div class="text-[11px] text-slate-400 mt-0.5 line-clamp-1">${escapeHtml(row.regions)}</div>
-                                </div>
-                            </div>
-                        </td>
-                        <td class="py-2 px-3 w-2/12 text-center align-middle whitespace-nowrap border-l border-slate-50 ${getCellBg('outbound')}">${renderOutboundTeks}</td>
-                        <td class="py-2 px-3 w-3/12 text-center align-middle whitespace-nowrap border-l border-slate-50 ${getCellBg('rp')}">
-                            <div class="text-[11px] sm:text-sm font-semibold text-slate-700">${formatRupiah(row.rp)}</div>
-                            <div class="text-[11px] text-slate-400 font-medium mt-0.5">${row.plg.toLocaleString('id-ID')} plg</div>
-                        </td>
-                        <td class="py-2 px-3 w-2/12 text-center align-middle whitespace-nowrap border-l border-slate-50 ${getCellBg('capaian')}">
-                            <div class="inline-block px-2 py-1 rounded-md text-xs font-bold shadow-sm ${badgeCapaian}">${pctCapaian.toFixed(1)}%</div>
-                        </td>
-                        <td class="py-2 px-3 w-2/12 text-center align-middle whitespace-nowrap border-l border-slate-50 ${getCellBg('efektifitas')}">${renderEfektifitas}</td>
-                    </tr>`;
-                } else {
-                    const pct = actualTargetRp > 0 ? (row.rp / actualTargetRp) * 100 : 0;
-                    const badgeClass = pct >= 100 ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700";
-                    const getCellBg = (colName) => activeSort === colName ? 'bg-indigo-50/20' : '';
-
-                    return `<tr class="animate-row hover:bg-slate-50 transition-colors border-b border-slate-100 last:border-0" style="animation-delay: ${Math.min(index, 20) * 30}ms;">
-                        <td class="py-2 px-3 w-5/12">
-                            <div class="flex items-start space-x-2 sm:space-x-3">
-                                <span class="flex-shrink-0 mt-0.5">${medal}</span>
-                                <div class="pt-0.5">
-                                    <div class="font-bold text-slate-700 leading-tight text-[11px] sm:text-sm">${escapeHtml(row.agent)}</div>
-                                    <div class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(row.regions)}</div>
-                                </div>
-                            </div>
-                        </td>
-                        <td class="py-2 px-3 w-4/12 text-center align-middle whitespace-nowrap border-l border-slate-50 ${getCellBg('rp')}">
-                            <div class="text-[11px] sm:text-sm font-semibold text-slate-700">${formatRupiah(row.rp)}</div>
-                            <div class="text-[11px] text-slate-400 font-medium mt-0.5">${row.plg.toLocaleString('id-ID')} pelanggan</div>
-                        </td>
-                        <td class="py-2 px-3 w-3/12 text-right align-middle whitespace-nowrap border-l border-slate-50 ${getCellBg('capaian')}">
-                            <div class="inline-block px-2 py-1 rounded-md text-xs sm:text-sm font-bold shadow-sm ${badgeClass}">${pct.toFixed(1)}%</div>
-                        </td>
-                    </tr>`;
-                }
-            }).join('');
-
-            const colSpan = (isModeEfektifitas || !theadRow) ? 5 : 3;
-            tbody.innerHTML = html || `<tr><td colspan="${colSpan}" class="p-4 text-center text-slate-400">Belum ada data performa agen</td></tr>`;
-        }
-
-        /* ==========================================================
-            DRILL-DOWN PERBANDINGAN BULAN LALU (MoM)
-        ========================================================== */
-        function toggleMomDrilldown(forceState) {
-            isMomExpanded = typeof forceState === 'boolean' ? forceState : !isMomExpanded;
-            const panel = document.getElementById('momDrilldownPanel');
-            const chevron = document.getElementById('momChevronIcon');
-            const header = document.getElementById('momSummaryHeader');
-            if (panel) panel.classList.toggle('is-open', isMomExpanded);
-            if (chevron) chevron.style.transform = isMomExpanded ? 'rotate(180deg)' : 'rotate(0deg)';
-            if (header) header.setAttribute('aria-expanded', String(isMomExpanded));
-
-            if (isMomExpanded) {
-                animateMomTableNumbers(true);
-            }
-        }
-
-        function sortMomBreakdown(col) {
-            if (momSortCol === col) {
-                momSortAsc = !momSortAsc;
-            } else {
-                momSortCol = col;
-                momSortAsc = (col === 'name');
-            }
-            if (lastMomBreakdownArgs) renderMomBreakdown(...lastMomBreakdownArgs);
-        }
-
-        function drillDownMomRegion(regionName) {
-            const regSelect = document.getElementById('progFilterRegion');
-            if (!regSelect) return;
-            const matchOpt = [...regSelect.options].find(o => o.value.toUpperCase() === regionName.toUpperCase());
-            if (matchOpt) {
-                regSelect.value = matchOpt.value;
-                isMomExpanded = true;
-                applyProgresFilter();
-            }
-        }
-
-        function resetMomRegionFilter() {
-            const regSelect = document.getElementById('progFilterRegion');
-            if (!regSelect) return;
-            regSelect.value = 'ALL';
-            isMomExpanded = true;
-            applyProgresFilter();
-        }
-
-        function renderMomBreakdown(typeFilteredData, selectedPeriod, prevPeriod, selectedRegion, startStr, endStr, prevStartStr, prevEndStr) {
-            lastMomBreakdownArgs = [typeFilteredData, selectedPeriod, prevPeriod, selectedRegion, startStr, endStr, prevStartStr, prevEndStr];
-
-            const isRegionLevel = (String(selectedRegion || 'ALL').toUpperCase() === 'ALL');
-            const areaLabel = isRegionLevel ? 'Region' : 'KP';
-
-            const hintEl = document.getElementById('momToggleHint');
-            const titleEl = document.getElementById('momBreakdownTitle');
-            const noteEl = document.getElementById('momBreakdownNote');
-            const backRegBtn = document.getElementById('momBackRegionBtn');
-            const headEl = document.getElementById('momBreakdownHead');
-            const bodyEl = document.getElementById('momBreakdownBody');
-            const footEl = document.getElementById('momBreakdownFoot');
-
-            if (hintEl) hintEl.textContent = isRegionLevel ? 'Rincian per Region' : `Rincian per KP (${selectedRegion})`;
-            if (titleEl) titleEl.textContent = isRegionLevel
-                ? `Perbandingan Revenue Seluruh Region (${prevPeriod} vs ${selectedPeriod})`
-                : `Perbandingan Revenue per KP — Region ${selectedRegion} (${prevPeriod} vs ${selectedPeriod})`;
-            if (noteEl) noteEl.textContent = isRegionLevel
-                ? 'Klik nama Region untuk melihat rincian per KP'
-                : `Menampilkan seluruh KP pada Region ${selectedRegion}`;
-            if (backRegBtn) backRegBtn.classList.toggle('hidden', isRegionLevel);
-
-            const prevMap = {};
-            const currMap = {};
-
-            typeFilteredData.forEach(row => {
-                const reg = String(row['Region'] || '').trim().toUpperCase();
-                if (!isRegionLevel && reg !== String(selectedRegion).trim().toUpperCase()) return;
-
-                const per = String(row['Periode'] || '').trim();
-                const key = isRegionLevel
-                    ? (reg || '-')
-                    : (String(row['KP'] || row['kp'] || '-').trim() || '-');
-                const rp = Number(row['Jumlah_Rupiah'] || 0);
-
-                if (per === prevPeriod && isLunasInRange(row, prevStartStr, prevEndStr)) {
-                    prevMap[key] = (prevMap[key] || 0) + rp;
-                } else if (per === selectedPeriod && isLunasInRange(row, startStr, endStr)) {
-                    currMap[key] = (currMap[key] || 0) + rp;
-                }
-            });
-
-            const allKeys = [...new Set([...Object.keys(prevMap), ...Object.keys(currMap)])];
-            const items = allKeys.map(name => {
-                const prevRp = prevMap[name] || 0;
-                const currRp = currMap[name] || 0;
-                const diffRp = currRp - prevRp;
-                const pct = prevRp > 0 ? (diffRp / prevRp) * 100 : (currRp > 0 ? 100 : 0);
-                return { name, prevRp, currRp, diffRp, pct };
-            });
-
-            items.sort((a, b) => {
-                let cmp = 0;
-                if (momSortCol === 'name') cmp = a.name.localeCompare(b.name, 'id');
-                else if (momSortCol === 'prev') cmp = a.prevRp - b.prevRp;
-                else if (momSortCol === 'curr') cmp = a.currRp - b.currRp;
-                else if (momSortCol === 'diff') cmp = a.diffRp - b.diffRp;
-                return momSortAsc ? cmp : -cmp;
-            });
-
-            const sortIcon = (col) => {
-                if (momSortCol !== col) return '<span class="text-slate-500 ml-1">↕</span>';
-                return momSortAsc
-                    ? '<span class="text-indigo-400 ml-1">↑</span>'
-                    : '<span class="text-indigo-400 ml-1">↓</span>';
-            };
-
-            headEl.innerHTML = `
-                <th onclick="sortMomBreakdown('name')" class="py-3 px-4 font-semibold cursor-pointer hover:bg-slate-700/60 transition-colors sticky left-0 bg-slate-800 z-10 w-[22%]">
-                    ${areaLabel} ${sortIcon('name')}
-                </th>
-                <th onclick="sortMomBreakdown('prev')" class="py-3 px-4 font-semibold text-right cursor-pointer hover:bg-slate-700/60 transition-colors whitespace-nowrap w-[24%]">
-                    Revenue ${escapeHtml(prevPeriod)} ${sortIcon('prev')}
-                </th>
-                <th onclick="sortMomBreakdown('curr')" class="py-3 px-4 font-semibold text-right cursor-pointer hover:bg-slate-700/60 transition-colors whitespace-nowrap w-[24%]">
-                    Revenue ${escapeHtml(selectedPeriod)} ${sortIcon('curr')}
-                </th>
-                <th onclick="sortMomBreakdown('diff')" class="py-3 px-4 font-semibold text-right cursor-pointer hover:bg-slate-700/60 transition-colors whitespace-nowrap w-[30%]">
-                    Selisih Revenue ${sortIcon('diff')}
-                </th>
-            `;
-
-            let grandPrev = 0, grandCurr = 0;
-
-            bodyEl.innerHTML = items.map((item, idx) => {
-                grandPrev += item.prevRp;
-                grandCurr += item.currRp;
-
-                const isPos = item.diffRp > 0;
-                const isNeg = item.diffRp < 0;
-                const diffColor = isPos ? 'text-emerald-400' : isNeg ? 'text-rose-400' : 'text-slate-300';
-                const badgeBg = isPos ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                              : isNeg ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
-                              : 'bg-slate-700/50 text-slate-300 border-slate-600';
-                const pctText = (item.pct >= 0 ? '+' : '-') + Math.abs(item.pct).toFixed(1) + '%';
-
-                const rowDataAttr = isRegionLevel
-                    ? `data-mom-region="${escapeHtml(item.name)}" title="Klik untuk lihat rincian KP di ${escapeHtml(item.name)}"`
-                    : '';
-                const rowCursorClass = isRegionLevel ? 'cursor-pointer group' : '';
-
-                return `<tr ${rowDataAttr} class="animate-row hover:bg-white/[0.04] transition-colors ${rowCursorClass}" style="animation-delay: ${Math.min(idx, 18) * 28}ms;">
-                    <td class="py-2.5 px-4 font-semibold text-slate-100 sticky left-0 bg-slate-900/95 group-hover:bg-slate-800/95 transition-colors">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="truncate">${escapeHtml(item.name)}</span>
-                            ${isRegionLevel ? '<span class="text-[11px] text-slate-500 group-hover:text-indigo-400 transition-colors">›</span>' : ''}
-                        </div>
-                    </td>
-                    <td class="py-2.5 px-4 text-right text-slate-300 tabular-nums whitespace-nowrap">${formatRupiah(item.prevRp)}</td>
-                    <td class="py-2.5 px-4 text-right font-semibold text-white tabular-nums whitespace-nowrap">${formatRupiah(item.currRp)}</td>
-                    <td class="py-2.5 px-4 text-right tabular-nums whitespace-nowrap">
-                        <div class="inline-flex items-center justify-end gap-2">
-                            <span class="font-bold ${diffColor}">${formatSignedCurrency(item.diffRp)}</span>
-                            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold border ${badgeBg}">${pctText}</span>
-                        </div>
-                    </td>
-                </tr>`;
-            }).join('') || `<tr><td colspan="4" class="py-5 px-4 text-center text-slate-400">Tidak ada data perbandingan untuk filter ini.</td></tr>`;
-
-            const grandDiff = grandCurr - grandPrev;
-            const grandPct = grandPrev > 0 ? (grandDiff / grandPrev) * 100 : (grandCurr > 0 ? 100 : 0);
-            const grandDiffColor = grandDiff > 0 ? 'text-emerald-400' : grandDiff < 0 ? 'text-rose-400' : 'text-slate-200';
-            const grandBadgeBg = grandDiff > 0 ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30'
-                               : grandDiff < 0 ? 'bg-rose-500/20 text-rose-300 border-rose-400/30'
-                               : 'bg-slate-700 text-slate-300 border-slate-600';
-
-            footEl.innerHTML = `
-                <tr>
-                    <td class="py-3 px-4 text-white sticky left-0 bg-slate-800 z-10">Grand Total</td>
-                    <td data-anim-type="rp" data-target="${grandPrev}" class="py-3 px-4 text-right text-slate-200 tabular-nums whitespace-nowrap">${formatRupiah(0)}</td>
-                    <td data-anim-type="rp" data-target="${grandCurr}" class="py-3 px-4 text-right text-white tabular-nums whitespace-nowrap">${formatRupiah(0)}</td>
-                    <td class="py-3 px-4 text-right tabular-nums whitespace-nowrap">
-                        <div class="inline-flex items-center justify-end gap-2">
-                            <span data-anim-type="signed-rp" data-target="${grandDiff}" class="${grandDiffColor}">${formatSignedCurrency(0)}</span>
-                            <span data-anim-type="signed-pct" data-target="${grandPct.toFixed(2)}" class="px-1.5 py-0.5 rounded text-[10px] font-bold border ${grandBadgeBg}">
-                                +0.0%
-                            </span>
-                        </div>
-                    </td>
-                </tr>
-            `;
-
-            if (isMomExpanded) animateMomTableNumbers(true);
-        }
-
-        /* ==========================================================
-            TAB PROGRES TAGIHAN
-        ========================================================== */
-        const isLunasRow = (row) => String(row['Status'] || '').trim().toUpperCase() === 'LUNAS';
-        const hasPayDate = (row) => /^\d{4}-\d{2}-\d{2}$/.test(String(row['Tanggal_Bayar_Saja'] || '').trim());
-        const inRange = (tgl, startStr, endStr) => !(startStr && tgl < startStr) && !(endStr && tgl > endStr);
-        const isLunasInRange = (row, startStr, endStr) => isLunasRow(row) && hasPayDate(row) && inRange(row['Tanggal_Bayar_Saja'], startStr, endStr);
-
-        function rowMatchesBillingType(row) {
-            const tipe = String(row['Tipe_Layanan'] || '').trim().toLowerCase();
-            if (currentBillingType === 'all') return tipe === 'prepaid' || tipe === 'postpaid';
-            return tipe === currentBillingType;
-        }
-
-        function initProgresTab() {
-            const regionSelect = document.getElementById('progFilterRegion');
-            regionSelect.innerHTML = '<option value="ALL">Semua Region</option>';
-            const regions = [...new Set(allData.progres.map(row => row['Region']).filter(Boolean))].sort();
-            regions.forEach(r => { const opt = document.createElement('option'); opt.value = r; opt.textContent = r; regionSelect.appendChild(opt); });
-            regionSelect.value = 'ALL';
-            
-            const initTypeData = allData.progres;
-            const prepaidPeriods = [...new Set(initTypeData.filter(r => String(r.Tipe_Layanan).trim().toLowerCase() === 'prepaid').map(r => r.Periode).filter(Boolean))].sort((a, b) => parsePeriodeToDate(b) - parsePeriodeToDate(a));
-            const postpaidPeriods = [...new Set(initTypeData.filter(r => String(r.Tipe_Layanan).trim().toLowerCase() === 'postpaid').map(r => r.Periode).filter(Boolean))].sort((a, b) => parsePeriodeToDate(b) - parsePeriodeToDate(a));
-
-            filterState.prepaid = { periode: prepaidPeriods.length > 0 ? prepaidPeriods[0] : 'ALL', region: 'ALL', startDate: '', endDate: '' };
-            filterState.postpaid = { periode: postpaidPeriods.length > 0 ? postpaidPeriods[0] : 'ALL', region: 'ALL', startDate: '', endDate: '' };
-            filterState.all = { periode: 'ALL', region: 'ALL', startDate: '', endDate: '' };
-
-            const momBody = document.getElementById('momBreakdownBody');
-            if (momBody && !momBody.dataset.bound) {
-                momBody.dataset.bound = '1';
-                momBody.addEventListener('click', (e) => {
-                    const tr = e.target.closest('tr[data-mom-region]');
-                    if (tr) drillDownMomRegion(tr.dataset.momRegion);
-                });
-            }
-
-            ensureLeaflet()
-                .then(() => {
-                    ProgresMap.mount('#progresMapMount', { webAppUrl: WEB_APP_URL });
-                    ProgresMap.setProgresData(allData.progres);
-                })
-                .catch((err) => {
-                    console.error(err);
-                    const m = document.getElementById('progresMapMount');
-                    if (m && !m.firstChild) {
-                        m.innerHTML = '<div class="bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium rounded-2xl px-4 py-3">Peta gagal dimuat (Leaflet tidak bisa diunduh). Periksa koneksi atau pemblokiran unpkg.com, lalu buka tab ini lagi.</div>';
-                    }
-                });
-            ensurePetaData();
-
-            setBillingType('prepaid', false);
-        }
-
-        function setBillingType(type, animate = true) {
-            currentBillingType = type;
-            const actClass = "px-5 py-2.5 rounded-lg bg-white shadow-sm text-rose-600 transition-all flex-shrink-0 sm:flex-none text-center whitespace-nowrap";
-            const inactClass = "px-5 py-2.5 rounded-lg text-slate-500 hover:text-slate-700 transition-all flex-shrink-0 sm:flex-none text-center whitespace-nowrap";
-
-            document.getElementById('btnPrepaid').className = type === 'prepaid' ? actClass : inactClass;
-            document.getElementById('btnPostpaid').className = type === 'postpaid' ? actClass.replace('text-rose-600', 'text-indigo-600') : inactClass;
-            document.getElementById('btnAllType').className = type === 'all' ? actClass.replace('text-rose-600', 'text-sky-600') : inactClass;
-
-            const titleTarget = document.getElementById('titleTarget');
-            if (type === 'prepaid') titleTarget.textContent = "Target Tagihan Prabayar (Tgl 25)";
-            else if (type === 'postpaid') titleTarget.textContent = "Target Tagihan Pascabayar (Tgl 1)";
-            else titleTarget.textContent = "Total Keseluruhan Tagihan";
-
-            updateDropdownsForBillingType();
-            
-            document.getElementById('filterPeriode').value = filterState[type].periode;
-            document.getElementById('progFilterRegion').value = filterState[type].region;
-            document.getElementById('progStartDate').value = filterState[type].startDate;
-            document.getElementById('progEndDate').value = filterState[type].endDate;
-
-            if (animate) triggerActionAnimation(() => { applyProgresFilter(); });
-            else applyProgresFilter();
-        }
-
-        function updateDropdownsForBillingType() {
-            const typeFilteredData = allData.progres.filter(rowMatchesBillingType);
-            const periodSelect = document.getElementById('filterPeriode');
-            
-            periodSelect.innerHTML = '<option value="ALL">Semua Periode</option>';
-            const periods = [...new Set(typeFilteredData.map(row => row['Periode']).filter(Boolean))];
-            periods.sort((a, b) => parsePeriodeToDate(b) - parsePeriodeToDate(a));
-            periods.forEach(p => { const opt = document.createElement('option'); opt.value = p; opt.textContent = p; periodSelect.appendChild(opt); });
-        }
-
-        function onPeriodChange() {
-            filterState[currentBillingType].periode = document.getElementById('filterPeriode').value;
-            applyProgresFilter();
-        }
-
-        function resetProgresFilter() {
-            const typeFilteredData = allData.progres.filter(rowMatchesBillingType);
-            const periods = [...new Set(typeFilteredData.map(row => row['Periode']).filter(Boolean))].sort((a, b) => parsePeriodeToDate(b) - parsePeriodeToDate(a));
-            
-            let defaultPeriod = 'ALL';
-            if (currentBillingType === 'prepaid' || currentBillingType === 'postpaid') {
-                 defaultPeriod = periods.length > 0 ? periods[0] : 'ALL';
-            }
-
-            document.getElementById('progStartDate').value = '';
-            document.getElementById('progEndDate').value = '';
-            document.getElementById('progFilterRegion').value = 'ALL';
-            document.getElementById('filterPeriode').value = defaultPeriod;
-            ProgresMap.resetKp();
-            
-            filterState[currentBillingType] = {
-                periode: defaultPeriod,
-                region: 'ALL',
-                startDate: '',
-                endDate: ''
-            };
-
-            applyProgresFilter();
-        }
-
-        function getPeriodTotals(periodName, regionFilter, startDt = "", endDt = "") {
-            const rows = allData.progres.filter(r =>
-                String(r['Periode'] || '').trim() === String(periodName).trim() &&
-                (regionFilter === 'ALL' || String(r['Region'] || '').trim().toUpperCase() === regionFilter.trim().toUpperCase()) &&
-                rowMatchesBillingType(r));
-
-            let totalPlg = 0, totalRp = 0;
-            rows.forEach(row => {
-                if (isLunasInRange(row, startDt, endDt)) {
-                    totalPlg += Number(row['Jumlah_Pelanggan'] || 0);
-                    totalRp += Number(row['Jumlah_Rupiah'] || 0);
-                }
-            });
-            return { totalPlg, totalRp };
-        }
-
-        function applyProgresFilter() {
-            const selectedPeriod = document.getElementById('filterPeriode').value;
-            const selectedRegion = document.getElementById('progFilterRegion').value;
-            const startStr = document.getElementById('progStartDate').value;
-            const endStr = document.getElementById('progEndDate').value;
-
-            filterState[currentBillingType] = {
-                periode: selectedPeriod,
-                region: selectedRegion,
-                startDate: startStr,
-                endDate: endStr
-            };
-
-            const typeFilteredData = allData.progres.filter(rowMatchesBillingType);
-
-            let boardBaseData = typeFilteredData;
-            if (selectedPeriod !== 'ALL') {
-                boardBaseData = boardBaseData.filter(row => String(row['Periode'] || '').trim() === String(selectedPeriod).trim());
-            }
-
-            let cardBaseData = boardBaseData;
-            if (selectedRegion !== 'ALL') {
-                cardBaseData = cardBaseData.filter(row => String(row['Region'] || '').trim().toUpperCase() === String(selectedRegion).trim().toUpperCase());
-            }
-
-            let gTargetPlg = 0, gTargetRp = 0, gLunasPlg = 0, gLunasRp = 0;
-            let gAktifPlg = 0, gBatalPlg = 0, gDeaktifPlg = 0, gLainPlg = 0, gLuarPlg = 0;
-
-            cardBaseData.forEach(row => {
-                const plg = Number(row['Jumlah_Pelanggan'] || 0), rp = Number(row['Jumlah_Rupiah'] || 0);
-                const statusUpper = String(row['Status'] || '').trim().toUpperCase();
-
-                gTargetPlg += plg; gTargetRp += rp;
-
-                if (isLunasInRange(row, startStr, endStr)) {
-                    gLunasPlg += plg; gLunasRp += rp;
-                } else if (isLunasRow(row)) {
-                    gLuarPlg += plg;
-                } else if (statusUpper === 'BATAL') {
-                    gBatalPlg += plg;
-                } else if (statusUpper === 'BATAL DEAKTIVASI') {
-                    gDeaktifPlg += plg;
-                } else if (statusUpper === 'BELUM BAYAR' || statusUpper === 'BELUM LUNAS') {
-                    gAktifPlg += plg;
-                } else {
-                    gLainPlg += plg;
-                }
-            });
-
-            const gSisaRp = gTargetRp - gLunasRp;
-            const gSisaPlg = gTargetPlg - gLunasPlg;
-            const pctCapaian = gTargetPlg > 0 ? (gLunasPlg / gTargetPlg) * 100 : 0;
-
-            animateCounter('progTargetRp', gTargetRp, true);
-            animateCounter('progTargetPlg', gTargetPlg, false, "Pelanggan Ditagih");
-            animateCounter('progLunasRp', gLunasRp, true);
-            animateCounter('progLunasPlg', gLunasPlg, false, "Pelanggan Lunas");
-            animateCounter('progSisaRp', Math.max(0, gSisaRp), true);
-            animateCounter('progSisaPlg', Math.max(0, gSisaPlg), false, "Pelanggan Tertunggak");
-
-            animateCounter('detAktif', gAktifPlg, false, 'Plg');
-            animateCounter('detBatal', gBatalPlg, false, 'Plg');
-            animateCounter('detDeaktif', gDeaktifPlg, false, 'Plg');
-            animateCounter('detLain', gLainPlg, false, 'Plg');
-            animateCounter('detLuar', gLuarPlg, false, 'Plg');
-            document.getElementById('rowLuar').classList.toggle('hidden', gLuarPlg === 0);
-
-            document.getElementById('labelCapaianTeks').textContent = selectedRegion === 'ALL' ? 'Nasional' : 'Region ' + selectedRegion;
-            
-            document.getElementById('progBarFill').style.width = Math.min(pctCapaian, 100).toFixed(1) + "%";
-            const barColor = pctCapaian >= 100 ? 'bg-emerald-500' : 'bg-rose-500';
-            document.getElementById('progBarFill').className = `h-5 rounded-full transition-all duration-1000 ease-out ${barColor}`;
-            const textColor = pctCapaian >= 100 ? 'text-emerald-600' : 'text-rose-600';
-            const progBarTextEl = document.getElementById('progBarText');
-            progBarTextEl.className = `text-2xl font-black tabular-nums ${textColor}`;
-            animatePercentCounter(progBarTextEl, pctCapaian, { suffix: '%', decimals: 1 });
-
-            const momBadge = document.getElementById('momBadge'), momSummaryCard = document.getElementById('momSummaryCard');
-            if (selectedPeriod !== 'ALL') {
-                const currDate = parsePeriodeToDate(selectedPeriod);
-                currDate.setMonth(currDate.getMonth() - 1);
-                const prevPeriod = `${bulanNames[currDate.getMonth()]} ${currDate.getFullYear()}`;
-
-                const allPeriodsForType = [...new Set(typeFilteredData.map(r => r['Periode']).filter(Boolean))];
-                allPeriodsForType.sort((a, b) => parsePeriodeToDate(b) - parsePeriodeToDate(a));
-                const latestPeriod = allPeriodsForType.length > 0 ? allPeriodsForType[0] : "";
-                const isLatestPeriod = (String(selectedPeriod).trim() === String(latestPeriod).trim());
-
-                let prevStartStr = "", prevEndStr = "";
-
-                if (startStr || endStr) {
-                    prevStartStr = startStr ? shiftMonthBack(startStr) : "";
-                    prevEndStr = endStr ? shiftMonthBack(endStr) : "";
-                } else if (isLatestPeriod) {
-                    let maxCurrentDate = "";
-                    let minCurrentDate = "";
-                    boardBaseData.forEach(r => {
-                        if (isLunasRow(r) && hasPayDate(r)) {
-                            if (!maxCurrentDate || r['Tanggal_Bayar_Saja'] > maxCurrentDate) maxCurrentDate = r['Tanggal_Bayar_Saja'];
-                            if (!minCurrentDate || r['Tanggal_Bayar_Saja'] < minCurrentDate) minCurrentDate = r['Tanggal_Bayar_Saja'];
-                        }
-                    });
-                    
-                    if (maxCurrentDate && minCurrentDate) {
-                        prevStartStr = shiftMonthBack(minCurrentDate);
-                        prevEndStr = shiftMonthBack(maxCurrentDate);
-                    }
-                }
-
-                const prevTotals = getPeriodTotals(prevPeriod, selectedRegion, prevStartStr, prevEndStr);
-                const diffPlg = gLunasPlg - prevTotals.totalPlg;
-                const diffRp = gLunasRp - prevTotals.totalRp;
-                const pctPlg = prevTotals.totalPlg > 0 ? (diffPlg / prevTotals.totalPlg) * 100 : 0;
-                const pctRp = prevTotals.totalRp > 0 ? (diffRp / prevTotals.totalRp) * 100 : 0;
-
-                const badgeSign = diffPlg >= 0 ? '▲ ' : '▼ ';
-                const badgeColor = diffPlg >= 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700';
-
-                momBadge.className = `px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1 tabular-nums ${badgeColor}`;
-                animatePercentCounter(momBadge, Math.abs(pctPlg), { prefix: badgeSign, suffix: '%', decimals: 1 });
-                momSummaryCard.classList.remove('hidden');
-
-                let subText = "";
-                if (startStr || endStr) {
-                    const sId = prevStartStr ? prevStartStr.split('-').reverse().join('/') : 'Awal';
-                    const eId = prevEndStr ? prevEndStr.split('-').reverse().join('/') : 'Akhir';
-                    subText = `Dibandingkan dengan ${prevPeriod} [Tanggal: ${sId} - ${eId}]`;
-                } else if (isLatestPeriod && prevStartStr && prevEndStr) {
-                    const sId = prevStartStr.split('-').reverse().join('/');
-                    const eId = prevEndStr.split('-').reverse().join('/');
-                    subText = `Dibandingkan dengan ${prevPeriod} [Tanggal: ${sId} - ${eId}]`;
-                } else {
-                    const siklusTeks = currentBillingType === 'prepaid' ? "(Siklus Tgl 25)" : currentBillingType === 'postpaid' ? "(Siklus Tgl 1)" : "(Gabungan)";
-                    subText = `Dibandingkan dengan ${prevPeriod} ${siklusTeks}`;
-                }
-
-                document.getElementById('momSubTitle').textContent = subText;
-
-                animateCounter('momPlgVal', prevTotals.totalPlg, false, 'Plg');
-                animateCounter('momRpVal', prevTotals.totalRp, true);
-
-                const plgBadgeEl = document.getElementById('momPlgBadge');
-                plgBadgeEl.className = `block text-[11px] font-semibold mt-0.5 tabular-nums ${diffPlg >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
-                animateDiffWithPercent(plgBadgeEl, diffPlg, pctPlg, false);
-
-                const rpBadgeEl = document.getElementById('momRpBadge');
-                rpBadgeEl.className = `block text-[11px] font-semibold mt-0.5 tabular-nums ${diffRp >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
-                animateDiffWithPercent(rpBadgeEl, diffRp, pctRp, true);
-
-                renderMomBreakdown(
-                    typeFilteredData,
-                    selectedPeriod,
-                    prevPeriod,
-                    selectedRegion,
-                    startStr,
-                    endStr,
-                    prevStartStr,
-                    prevEndStr
-                );
-            } else {
-                momBadge.className = 'hidden';
-                momSummaryCard.classList.add('hidden');
-                toggleMomDrilldown(false);
-            }
-
-            // Leaderboard Region
-            const regionStats = {};
-            boardBaseData.forEach(row => {
-                const reg = String(row['Region'] || '').trim().toUpperCase();
-                if (!reg) return;
-                if (!regionStats[reg]) regionStats[reg] = { targetPlg: 0, targetRp: 0, lunasPlg: 0, lunasRp: 0 };
-                const plg = Number(row['Jumlah_Pelanggan'] || 0), rp = Number(row['Jumlah_Rupiah'] || 0);
-                regionStats[reg].targetPlg += plg; regionStats[reg].targetRp += rp;
-                if (isLunasInRange(row, startStr, endStr)) {
-                    regionStats[reg].lunasPlg += plg; regionStats[reg].lunasRp += rp;
-                }
-            });
-
-            const boardData = Object.entries(regionStats)
-                .map(([reg, s]) => ({ region: reg, ...s, pct: s.targetPlg > 0 ? (s.lunasPlg / s.targetPlg) * 100 : 0 }))
-                .sort((a, b) => b.pct - a.pct);
-
-            let tbodyHtml = '';
-            const medalSvgGold = `<svg class="w-5 h-5 text-amber-400 drop-shadow-sm" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>`;
-            const medalSvgSilver = `<svg class="w-5 h-5 text-slate-400 drop-shadow-sm" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>`;
-            const medalSvgBronze = `<svg class="w-5 h-5 text-amber-700 drop-shadow-sm" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>`;
-
-            boardData.forEach((row, index) => {
-                const medal = index === 0 ? medalSvgGold : 
-                              index === 1 ? medalSvgSilver : 
-                              index === 2 ? medalSvgBronze : 
-                              `<span class="text-slate-400 font-semibold w-5 inline-block text-center text-[12px]">${index + 1}</span>`;
-                
-                const badgeClass = row.pct >= 100 ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700";
-
-                tbodyHtml += `<tr class="animate-row hover:bg-slate-50 transition-colors border-b border-slate-100 last:border-0" style="animation-delay: ${Math.min(index, 20) * 30}ms;">
-                    <td class="py-2.5 px-3 w-4/12"><div class="flex items-start space-x-2 sm:space-x-3"><span class="flex-shrink-0 mt-0.5">${medal}</span><div class="font-bold text-slate-700 leading-tight text-[11px] sm:text-sm pt-0.5">${escapeHtml(row.region)}</div></div></td>
-                    <td class="py-2.5 px-3 w-3/12 text-center align-middle whitespace-nowrap"><div class="text-[11px] sm:text-sm font-semibold text-slate-700">${row.lunasPlg.toLocaleString('id-ID')}</div><div class="text-[11px] text-slate-400 font-medium mt-0.5">dari ${row.targetPlg.toLocaleString('id-ID')}</div></td>
-                    <td class="py-2.5 px-3 w-3/12 text-center align-middle whitespace-nowrap"><div class="text-[11px] sm:text-sm font-semibold text-slate-700">${formatRupiah(row.lunasRp)}</div><div class="text-[11px] text-slate-400 font-medium mt-0.5">dari ${formatRupiah(row.targetRp)}</div></td>
-                    <td class="py-2.5 px-3 w-2/12 text-right align-middle whitespace-nowrap"><div class="inline-block px-2 py-1 rounded-md text-xs sm:text-sm font-bold shadow-sm ${badgeClass}">${row.pct.toFixed(1)}%</div></td>
-                </tr>`;
-            });
-            document.getElementById('progresBody').innerHTML = tbodyHtml || '<tr><td colspan="4" class="p-4 text-center text-slate-400">Belum ada data untuk kriteria ini</td></tr>';
-
-            renderProgresTrendChartFromData(cardBaseData, selectedPeriod, selectedRegion, startStr, endStr);
-            ProgresMap.setFilter({ tipe: currentBillingType, periode: selectedPeriod, region: selectedRegion });
-        }
-
-        function renderProgresTrendChartFromData(dataRows, selectedPeriod, selectedRegion, startStr, endStr) {
-            let chartLabels = [], chartValues = [], titleText = "";
-            const isDailyView = (selectedPeriod !== 'ALL') || (startStr !== '' || endStr !== '');
-
-            if (!isDailyView) {
-                titleText = selectedRegion !== 'ALL' ? `Tren Lunas Bulanan - Region ${selectedRegion}` : "Tren Jumlah Pelanggan Lunas Bulanan";
-                const mapBulanan = {}, sortMap = {};
-                dataRows.forEach(row => {
-                    const p = row['Periode'];
-                    if (p && isLunasInRange(row, startStr, endStr)) {
-                        mapBulanan[p] = (mapBulanan[p] || 0) + Number(row['Jumlah_Pelanggan'] || 0);
-                        sortMap[p] = parsePeriodeToDate(p);
-                    }
-                });
-                chartLabels = Object.keys(mapBulanan).sort((a, b) => sortMap[a] - sortMap[b]);
-                chartValues = chartLabels.map(p => mapBulanan[p]);
-            } else {
-                if (selectedPeriod !== 'ALL') {
-                    titleText = selectedRegion !== 'ALL' ? `Tren Lunas Harian - ${selectedRegion} (${selectedPeriod})` : `Tren Jumlah Pelanggan Lunas Harian - Periode ${selectedPeriod}`;
-                } else {
-                    titleText = selectedRegion !== 'ALL' ? `Tren Lunas Harian - ${selectedRegion} (Sesuai Filter Tgl)` : `Tren Jumlah Pelanggan Lunas Harian (Sesuai Filter Tgl)`;
-                }
-
-                const mapHarian = {};
-                dataRows.forEach(row => {
-                    if (isLunasInRange(row, startStr, endStr)) {
-                        const tgl = row['Tanggal_Bayar_Saja'];
-                        mapHarian[tgl] = (mapHarian[tgl] || 0) + Number(row['Jumlah_Pelanggan'] || 0);
-                    }
-                });
-                const sortedHarian = Object.keys(mapHarian).sort();
-                chartLabels = sortedHarian.map(d => {
-                    const obj = parseYMD(d);
-                    return obj ? obj.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' }) : d;
-                });
-                chartValues = sortedHarian.map(d => mapHarian[d]);
-            }
-
-            const svgChartProg = `<svg class="w-4 h-4 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" /></svg>`;
-            document.getElementById('trenTitle').innerHTML = `${svgChartProg} ${escapeHtml(titleText)}`;
-
-            let lineCol = '#f43f5e', bgCol = 'rgba(244, 63, 94, 0.1)';
-            if (currentBillingType === 'postpaid') { lineCol = '#8b5cf6', bgCol = 'rgba(139, 92, 246, 0.1)'; }
-            else if (currentBillingType === 'all') { lineCol = '#0ea5e9', bgCol = 'rgba(14, 165, 233, 0.1)'; }
-
-            progresTrenChartInst = upsertChart(progresTrenChartInst, document.getElementById('progresTrenChart'), {
-                type: 'line',
-                data: { labels: chartLabels, datasets: [{ data: chartValues, borderColor: lineCol, backgroundColor: bgCol, borderWidth: 2, fill: true, tension: 0.3 }] },
-                options: {
-                    maintainAspectRatio: false,
-                    interaction: { mode: 'index', intersect: false }, 
-                    plugins: { legend: { display: false }, tooltip: { callbacks: { label: (context) => ' ' + context.parsed.y.toLocaleString('id-ID') + ' Pelanggan' } } },
-                    scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { ticks: { maxRotation: 45, minRotation: 45 } } }
-                }
-            });
-        }
-
         window.onload = () => {
-            applyHolidayTheme();
+            applyHolidayTheme(lastServerHolidays);
             loadAllData();
         };
     </script>
