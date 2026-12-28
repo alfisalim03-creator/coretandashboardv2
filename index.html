@@ -1170,66 +1170,137 @@
             top: 0; left: 0; width: 100%; height: 100%;
             opacity: 0; cursor: pointer;
         }
-        /* ===== PENYESUAIAN UKURAN PONSEL (tata letak tidak diubah) ===== */
+        /* ===== TATA LETAK RESPONSIF: DESKTOP (menu samping) & PONSEL (menu geser) ===== */
+        #appLayout { display: grid; grid-template-columns: minmax(0,1fr); gap: 1rem; align-items: start; }
+        #appMain, #appSidebar { min-width: 0; }
+        #appSidebar { display: flex; gap: .5rem; overflow-x: auto; padding-bottom: .25rem; }
+        #appSidebar #appMenu { display: contents; }
+        #appSidebar button { flex: 1 0 6.5rem; width: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .25rem; padding: .7rem .5rem; white-space: normal; line-height: 1.2; font-size: .75rem; text-align: center; }
+        #appSidebar button.hidden { display: none; }
+        #appSidebar button::before { font-size: 1.25rem; }
+        #appSidebar button svg { display: none; }
+        #btnSla3::before { content: "💰"; }
+        #btnProgres::before { content: "📈"; }
+        #btnRefresh::before { content: "🔄"; }
+
+        @media (min-width: 1024px) {
+            #appLayout { grid-template-columns: 230px minmax(0,1fr); gap: 1.25rem; }
+            #appSidebar { position: sticky; top: 1rem; flex-direction: column; overflow: visible; background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; padding: .75rem; }
+            #appSidebar button { flex: 0 0 auto; width: 100%; flex-direction: row; justify-content: flex-start; gap: .75rem; padding: .85rem 1rem; font-size: .875rem; text-align: left; }
+        }
+
         @media (max-width: 639px) {
-            html { font-size: 14px; }
             body { padding: .5rem; }
             #dashboardWrapper { padding-left: 0; padding-right: 0; }
-            .chart-container { height: 240px; min-height: 220px; }
-            #totalRupiah, #totalTiket, #progTargetRp, #progLunasRp, #progSisaRp { font-size: clamp(1.15rem, 6vw, 1.5rem); overflow-wrap: anywhere; }
-            input[type="date"] { font-size: .8rem; min-width: 0; width: 7rem; }
+            #appHeader h1 { font-size: 1.25rem; line-height: 1.6rem; }
+            #appHeader p { font-size: .75rem; }
+
+            /* Ringkasan utama 2 kolom */
+            #kpiUtama { grid-template-columns: repeat(2, minmax(0,1fr)); gap: .5rem; }
+            #kpiUtama > div { padding: .75rem; }
+            #kpiUtama p { font-size: .65rem; }
+            #totalRupiah, #totalTiket { font-size: clamp(.9rem, 4.2vw, 1.4rem); overflow-wrap: anywhere; }
+
+            /* Filter rapi 2 kolom */
+            #slaContainer select, #progresContainer select { flex: 1 1 calc(50% - .65rem); min-width: 0; }
+            #startDate, #progStartDate, #endDate, #progEndDate { flex: 1; min-width: 0; width: 100%; }
+            div:has(> #startDate), div:has(> #progStartDate) { width: 100%; gap: .35rem; padding-left: .6rem; padding-right: .6rem; }
+
             #regionChartHost { min-width: 0 !important; }
 
-            /* Tabel leaderboard diperkecil agar pas di layar */
-            table:has(> tbody#leaderboardBody), table:has(> tbody#progresBody) { min-width: 0 !important; }
-            #leaderboardHeadRow th, #progresBody td, #leaderboardBody td,
-            table:has(> tbody#progresBody) th { padding-left: .2rem !important; padding-right: .2rem !important; font-size: 9px !important; white-space: normal !important; overflow-wrap: anywhere; }
-            #leaderboardBody td *, #progresBody td * { font-size: 9px !important; white-space: normal !important; }
-            #leaderboardBody svg, #progresBody svg, #leaderboardHeadRow svg { width: .75rem; height: .75rem; margin-left: 0; }
+            /* Tabel leaderboard berubah jadi kartu */
+            #tblAgen, #tblRegion { display: block; min-width: 0 !important; }
+            #tblAgen thead, #tblAgen tbody, #tblRegion tbody { display: block; }
+            #tblRegion thead { display: none; }
+            #leaderboardHeadRow { display: flex; flex-wrap: wrap; gap: .25rem; position: static; }
+            #tblAgen th { width: auto; border: 0; padding: .4rem .5rem; }
+            #tblAgen th:first-child { display: none; }
+            #leaderboardBody tr, #progresBody tr { display: grid; gap: .5rem; margin-top: .5rem; padding: .75rem; border: 1px solid #e2e8f0; border-radius: .9rem; }
+            #leaderboardBody tr { grid-template-columns: repeat(2, minmax(0,1fr)); }
+            #progresBody tr { grid-template-columns: minmax(0,.8fr) minmax(0,1.4fr) auto; }
+            #leaderboardBody td, #progresBody td { display: block; width: auto; padding: 0; border: 0; text-align: center; white-space: normal; }
+            #leaderboardBody td:first-child, #progresBody td:first-child { grid-column: 1 / -1; text-align: left; }
+            #leaderboardBody td::before, #progresBody td::before { display: block; font-size: .6rem; color: #94a3b8; margin-bottom: .15rem; }
+            /* Label mode 5 kolom (dengan Outbound) */
+            #leaderboardBody td:nth-child(2):nth-last-child(4)::before { content: "Outbound"; }
+            #leaderboardBody td:nth-child(3):nth-last-child(3)::before { content: "Rp & Pelanggan"; }
+            #leaderboardBody td:nth-child(4):nth-last-child(2)::before { content: "Pencapaian"; }
+            #leaderboardBody td:nth-child(5):last-child::before { content: "Efektifitas"; }
+            /* Label mode 3 kolom */
+            #leaderboardBody td:nth-child(2):nth-last-child(2)::before { content: "Rp & Pelanggan"; }
+            #leaderboardBody td:nth-child(3):last-child::before { content: "Capaian"; }
+            #progresBody td:nth-child(2)::before { content: "Pelanggan"; }
+            #progresBody td:nth-child(3)::before { content: "Revenue"; }
+            #progresBody td:nth-child(4)::before { content: "Capaian"; }
         }
     </style>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
     <style>
-        /* ===== REDESIGN: biru tua + aksen emas ===== */
-        :root { --navy:#0b2447; --biru:#1d4ed8; --emas:#f5b942; --latar:#eef2f8; --garis:#dbe3ef; }
-        body { font-family:'Plus Jakarta Sans','Inter',sans-serif; background:var(--latar); }
-        #dashboardWrapper .bg-white.rounded-2xl { border:1px solid var(--garis); box-shadow:0 6px 18px -12px rgba(11,36,71,.35); }
+        /* ===== TEMA PUSAT KENDALI ===== */
+        :root { --bg:#071022; --panel:#0e1b36; --panel2:#142447; --line:#223761; --ink:#eef4ff; --mute:#93a7cc; --cyan:#22d3ee; --emas:#fbbf24; color-scheme:dark; }
+        html body { background:var(--bg); color:var(--ink); font-family:'Plus Jakarta Sans','Inter',sans-serif; min-height:100vh; }
+        body::before { content:""; position:fixed; inset:-20%; z-index:-1; background:radial-gradient(40% 35% at 20% 15%,rgba(34,211,238,.16),transparent 70%),radial-gradient(40% 40% at 85% 30%,rgba(99,102,241,.2),transparent 70%); animation:aurora 18s ease-in-out infinite alternate; pointer-events:none; }
+        @keyframes aurora { to { transform:translate(4%,6%) scale(1.08); } }
+
+        html body .bg-white, html body #appSidebar { background:var(--panel); }
+        html body .bg-slate-50, html body .bg-slate-100 { background-color:var(--panel2); }
+        html body .border-slate-100, html body .border-slate-200, html body #appSidebar { border-color:var(--line); }
+        html body .divide-slate-100 > * { border-color:var(--line); }
+        html body .text-slate-800, html body .text-slate-700, html body .text-slate-600 { color:var(--ink); }
+        html body .text-slate-500, html body .text-slate-400 { color:var(--mute); }
+        html body .text-emerald-600 { color:#34d399; } html body .text-rose-600 { color:#fb7185; } html body .text-indigo-600 { color:#a5b4fc; }
+        html body .bg-emerald-50, html body .bg-emerald-100 { background:rgba(52,211,153,.14); color:#6ee7b7; border-color:rgba(52,211,153,.3); }
+        html body .bg-rose-50, html body .bg-rose-100 { background:rgba(251,113,133,.14); color:#fda4af; border-color:rgba(251,113,133,.3); }
+        html body tr:hover, html body .hover\:bg-slate-50:hover, html body .hover\:bg-slate-100:hover, html body .hover\:bg-slate-200:hover { background-color:var(--panel2); }
+        html body #leaderboardHeadRow, html body thead tr { background:var(--panel2); }
+        html body .rounded-2xl { border-radius:1.25rem; }
 
         /* Header */
-        #dashboardWrapper > div:first-child { background:var(--navy); border:0; border-bottom:4px solid var(--emas); border-radius:1.25rem; padding:1.5rem; }
-        #dashboardWrapper > div:first-child h1 { color:#fff; font-weight:800; letter-spacing:-.02em; }
-        #dashboardWrapper > div:first-child p { color:#b9c8e2; }
+        html body #appHeader { position:relative; overflow:hidden; border:1px solid var(--line); border-radius:1.5rem; padding:1.5rem; background:linear-gradient(120deg,#13285a,#0b3a53); }
+        #appHeader::after { content:""; position:absolute; top:0; bottom:0; width:30%; left:-40%; background:linear-gradient(90deg,transparent,rgba(255,255,255,.09),transparent); animation:sapu 7s ease-in-out infinite; }
+        @keyframes sapu { 60%,100% { left:130%; } }
+        html body #appHeader h1 { color:#fff; font-weight:800; letter-spacing:-.025em; }
 
-        /* Menu utama */
-        #dashboardWrapper > div:has(#btnSla3) { background:#fff; border:1px solid var(--garis); border-radius:1rem; padding:.5rem; }
-        #dashboardWrapper #btnSla3, #dashboardWrapper #btnProgres { border:0; box-shadow:none; }
-        #dashboardWrapper #btnSla3.bg-indigo-600, #dashboardWrapper #btnProgres.bg-rose-500 { background:var(--navy); color:#fff; box-shadow:inset 0 -3px 0 var(--emas); }
+        /* Menu */
+        html body #appSidebar button { background:transparent; border:0; color:var(--mute); box-shadow:none; border-radius:.9rem; transition:background .2s,color .2s; }
+        html body #appSidebar button:hover { background:var(--panel2); color:var(--ink); }
+        html body #appSidebar #btnSla3.bg-indigo-600, html body #appSidebar #btnProgres.bg-rose-500 { background:linear-gradient(135deg,#22d3ee,#6366f1); color:#fff; box-shadow:0 8px 24px -8px rgba(34,211,238,.7); }
+        html body #btnPrepaid.bg-white, html body #btnPostpaid.bg-white, html body #btnAllType.bg-white { background:var(--cyan); color:#06202b; }
 
-        /* Kartu ringkasan utama */
-        #dashboardWrapper div:has(> #totalRupiah) { background:var(--navy); border:0; }
-        #dashboardWrapper div:has(> #totalRupiah) p { color:#b9c8e2; }
-        #dashboardWrapper #totalRupiah { color:var(--emas); font-weight:800; }
-        #dashboardWrapper div:has(> #totalTiket) { background:var(--biru); border:0; }
-        #dashboardWrapper div:has(> #totalTiket) p, #dashboardWrapper #totalTiket { color:#fff; }
+        /* Kartu angka */
+        html body #kpiUtama > div { border-left-width:1px; padding:1.5rem; background:linear-gradient(135deg,#10343f,var(--panel)); }
+        html body #kpiUtama > div + div { background:linear-gradient(135deg,#232a63,var(--panel)); }
+        html body #totalRupiah, html body #totalTiket { font-weight:800; }
+        html body #totalRupiah { color:var(--emas); }
+        html body #slaContainer > div, html body #progresContainer > div { transition:border-color .25s; }
 
-        /* Kartu kategori: garis atas berwarna, bukan garis samping */
-        #dashboardWrapper div:has(> #teleRev), #dashboardWrapper div:has(> #retRev), #dashboardWrapper div:has(> #winRev),
-        #dashboardWrapper div:has(> #progTargetRp), #dashboardWrapper div:has(> #progLunasRp), #dashboardWrapper div:has(> div > #progSisaRp) { border-left-width:1px; border-top:4px solid var(--biru); }
-        #dashboardWrapper div:has(> #retRev) { border-top-color:#6d28d9; }
-        #dashboardWrapper div:has(> #winRev), #dashboardWrapper div:has(> #progLunasRp) { border-top-color:#059669; }
-        #dashboardWrapper div:has(> div > #progSisaRp) { border-top-color:#e11d48; }
+        /* Isian */
+        html body select, html body input { background-color:var(--panel2); color:var(--ink); border-color:var(--line); }
+        html body input[type="date"] { background:transparent; }
+        html body button:focus-visible, html body select:focus-visible { outline:3px solid var(--cyan); outline-offset:2px; }
+        html body #loadingOverlay { background:rgba(7,16,34,.9); }
 
-        /* Judul bagian & isian */
-        #dashboardWrapper h3[id$="Title"] { font-size:1rem; font-weight:800; color:var(--navy); }
-        #dashboardWrapper select, #dashboardWrapper div:has(> input[type="date"]) { background:#f6f8fc; border-color:var(--garis); }
-        #dashboardWrapper select:focus-visible, #dashboardWrapper button:focus-visible { outline:3px solid var(--emas); outline-offset:2px; }
+        /* Animasi masuk & progress bar */
+        #slaContainer > *, #progresContainer > * { animation:naik .55s cubic-bezier(.2,.8,.2,1) backwards; }
+        #slaContainer > :nth-child(2), #progresContainer > :nth-child(2) { animation-delay:.07s; }
+        #slaContainer > :nth-child(3), #progresContainer > :nth-child(3) { animation-delay:.14s; }
+        #slaContainer > :nth-child(n+4), #progresContainer > :nth-child(n+4) { animation-delay:.21s; }
+        @keyframes naik { from { opacity:0; transform:translateY(18px); } }
+        #progBarFill { background-image:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.45) 50%,transparent 65%); background-size:200% 100%; animation:kilau 2.2s linear infinite; }
+        @keyframes kilau { from { background-position:150% 0; } to { background-position:-50% 0; } }
 
-        /* Tabel */
-        #leaderboardHeadRow, #dashboardWrapper thead tr.bg-slate-50 { background:#e4ebf7; }
-        #leaderboardBody tr:nth-child(even), #progresBody tr:nth-child(even) { background:#f7f9fd; }
-
-        @media (max-width:639px) { #dashboardWrapper > div:first-child { padding:1rem; border-radius:1rem; } }
+        @media (min-width:1280px) {
+            #slaContainer > div:last-child { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); align-items:start; }
+        }
+        /* Ponsel & tablet: menu pindah ke bawah, mudah dijangkau jempol */
+        @media (max-width:1023px) {
+            html body #appSidebar { position:fixed; left:.5rem; right:.5rem; bottom:calc(.5rem + env(safe-area-inset-bottom,0px)); z-index:45; padding:.4rem; border:1px solid var(--line); border-radius:1.25rem; box-shadow:0 12px 30px rgba(0,0,0,.5); }
+            html body #appSidebar button { flex:1 1 0; min-width:0; padding:.5rem .25rem; font-size:.68rem; }
+            #dashboardWrapper { padding-bottom:6rem; }
+        }
+        @media (prefers-reduced-motion:reduce) { body::before, #appHeader::after, #progBarFill, #slaContainer > *, #progresContainer > * { animation:none; } }
     </style>
+    <script>if (window.Chart) { Chart.defaults.color = '#93a7cc'; Chart.defaults.borderColor = 'rgba(147,167,204,.15)'; }</script>
 </head>
 <body class="p-3 sm:p-6 text-slate-800">
 
@@ -1251,7 +1322,7 @@
     <div id="dashboardWrapper" class="w-full max-w-[1440px] mx-auto space-y-4 sm:space-y-6 px-2 sm:px-6">
 
         <!-- HEADER & BADGE WAKTU UPDATE -->
-        <div class="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 border-b border-slate-200 pb-4">
+        <div id="appHeader" class="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 border-b border-slate-200 pb-4">
             <div>
                 <h1 class="text-2xl sm:text-3xl font-bold text-slate-800">Dashboard Pencapaian Collection</h1>
                 <p class="text-sm text-slate-500 mt-1">Monitoring Pencapaian, Efektifitas, dan Progres Tagihan Nasional.</p>
@@ -1269,9 +1340,10 @@
         <!-- SLOT BANNER TEMA HARI BESAR (di bawah header, tepat di atas tombol tab) -->
         <div id="holidayBannerSlot" class="hidden"></div>
 
+        <div id="appLayout">
         <!-- TAB SWITCHER MAIN -->
-        <div class="flex flex-col sm:flex-row items-center justify-between gap-3 w-full">
-            <div class="flex overflow-x-auto pb-2 sm:pb-0 gap-2 sm:gap-3 w-full sm:w-auto hide-scrollbar">
+        <nav id="appSidebar" class="hide-scrollbar" aria-label="Menu dashboard">
+            <div id="appMenu">
                 <button onclick="switchTab('sla3')" id="btnSla3" class="flex-shrink-0 whitespace-nowrap w-auto px-5 py-3 rounded-xl font-semibold text-sm transition-all shadow-sm bg-indigo-600 text-white text-center">
                     Pencapaian Collection
                 </button>
@@ -1283,14 +1355,15 @@
                 </button>
             </div>
 
-            <button onclick="forceRefreshData()" class="w-full sm:w-auto px-5 py-3 rounded-xl font-semibold text-sm transition-all shadow-sm bg-white text-indigo-600 border border-indigo-200 hover:bg-indigo-50 text-center flex items-center justify-center gap-2">
+            <button id="btnRefresh" onclick="forceRefreshData()" class="w-full sm:w-auto px-5 py-3 rounded-xl font-semibold text-sm transition-all shadow-sm bg-white text-indigo-600 border border-indigo-200 hover:bg-indigo-50 text-center flex items-center justify-center gap-2">
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                 </svg>
                 Sinkronkan Data
             </button>
-        </div>
+        </nav>
 
+        <div id="appMain">
         <!-- WADAH 1: SLA 3 -->
         <div id="slaContainer" class="space-y-4 sm:space-y-6">
             <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-100 space-y-4">
@@ -1329,7 +1402,7 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div id="kpiUtama" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div class="bg-white p-5 rounded-2xl shadow-sm border-l-4 border-l-emerald-500 border border-slate-100 flex flex-col justify-center">
                     <p class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Total Keseluruhan Revenue</p>
                     <h3 id="totalRupiah" class="text-2xl sm:text-3xl font-bold text-emerald-600 tabular-nums">Rp 0</h3>
@@ -1389,7 +1462,7 @@
                         Leaderboard Agen & Efektifitas
                     </h3>
                     <div class="overflow-y-auto table-scroll" style="max-height: 550px;">
-                        <table class="w-full text-left border-collapse table-fixed min-w-[600px]">
+                        <table id="tblAgen" class="w-full text-left border-collapse table-fixed min-w-[600px]">
                             <thead>
                                 <tr id="leaderboardHeadRow" class="bg-slate-50 sticky top-0 z-10 border-b border-slate-100">
                                     <th class="py-2.5 px-3 text-[11px] sm:text-xs font-semibold text-slate-500 uppercase w-3/12">Agen & Region</th>
@@ -1647,7 +1720,7 @@
                     Leaderboard Region Tertinggi
                 </h3>
                 <div class="overflow-x-auto table-scroll">
-                    <table class="w-full text-left border-collapse table-fixed min-w-[500px]">
+                    <table id="tblRegion" class="w-full text-left border-collapse table-fixed min-w-[500px]">
                         <thead>
                             <tr class="bg-slate-50 border-b border-slate-100">
                                 <th class="py-2.5 px-3 text-[11px] sm:text-xs font-semibold text-slate-500 uppercase w-4/12">Region</th>
@@ -1663,6 +1736,8 @@
                 </div>
             </div>
         </div>
+    </div><!-- /appMain -->
+        </div><!-- /appLayout -->
     </div>
     <script>
         const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxohEYzE3Th9LRITFZHlK4IAmsXN-byA88nTytdF2PQj2z8A82bicIJUOZliE1IDjo2WA/exec";
