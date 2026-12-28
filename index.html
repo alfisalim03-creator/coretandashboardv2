@@ -1311,6 +1311,42 @@
         html body .btn-sync { background:var(--cyan); color:#06202b; border:1px solid var(--cyan); white-space:nowrap; }
         html body .btn-sync:hover { filter:brightness(1.1); }
     </style>
+    <style>
+        /* ===== PERAPIAN PONSEL ===== */
+        @media (max-width:639px) {
+            html body #dashboardWrapper > * + *, html body #slaContainer > * + *, html body #progresContainer > * + * { margin-top:.65rem; }
+            html body #appHeader { padding:.9rem 1rem; }
+            #appHeader p { display:none; }
+
+            /* Judul filter di atas, dua tombol sejajar sama lebar di bawahnya */
+            div:has(> div > .btn-sync) { flex-direction:column; align-items:stretch; gap:.6rem; }
+            div:has(> .btn-sync) { display:grid; grid-template-columns:1fr 1fr; }
+            html body div:has(> .btn-sync) > button { justify-content:center; white-space:nowrap; min-height:2.4rem; margin:0; }
+
+            /* Kartu angka: satu kolom, label kiri & angka tidak terpotong */
+            html body #kpiUtama { grid-template-columns:1fr; }
+            html body #kpiUtama > div { padding:.85rem 1rem; }
+            html body #totalRupiah, html body #totalTiket { font-size:1.55rem; white-space:nowrap; overflow-wrap:normal; }
+            html body #slaContainer div:has(> #teleRev), html body #slaContainer div:has(> #retRev), html body #slaContainer div:has(> #winRev) { display:grid; grid-template-columns:1fr auto; column-gap:.5rem; padding:.75rem 1rem; }
+            div:has(> #teleRev) > p:first-child, div:has(> #retRev) > p:first-child, div:has(> #winRev) > p:first-child { grid-column:1 / -1; }
+            html body #teleRev, html body #retRev, html body #winRev { font-size:1.15rem; margin:0; }
+            #telePlg, #retPlg, #winPlg { align-self:center; }
+
+            /* Leaderboard: tombol urut 2x2 dan kartu lebih ringkas */
+            html body #leaderboardHeadRow { display:grid; grid-template-columns:1fr 1fr; gap:.35rem; background:transparent; }
+            html body #leaderboardHeadRow th { border:1px solid var(--line); border-radius:.6rem; font-size:.68rem !important; box-shadow:none; }
+            html body #leaderboardHeadRow th.text-indigo-700 { background:#312e81; color:#fff; border-color:#818cf8; }
+            html body #leaderboardBody tr { gap:.4rem; padding:.65rem; }
+            html body #leaderboardBody td:not(:first-child) { text-align:left; padding:.35rem .5rem; border-radius:.6rem; background:var(--panel2); }
+            html body #leaderboardBody td:not(:first-child) * { margin-top:0; font-size:.75rem !important; }
+        }
+    </style>
+    <script>
+        /* Garis grafik dibuat redup untuk tema gelap */
+        if (window.Chart) Chart.register({ id:'gridRedup', beforeUpdate(c) {
+            Object.values(c.options.scales || {}).forEach(a => { a.grid = a.grid || {}; a.grid.color = 'rgba(147,167,204,.12)'; a.border = a.border || {}; a.border.color = 'rgba(147,167,204,.25)'; });
+        } });
+    </script>
 </head>
 <body class="p-3 sm:p-6 text-slate-800">
 
