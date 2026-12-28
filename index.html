@@ -14,7 +14,11 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+    <script>
+        /* Cadangan jika CDN pertama diblokir (antivirus, ekstensi, atau jaringan tertentu) */
+        if (!window.Chart) document.write('<script src="https://unpkg.com/chart.js@4.4.1/dist/chart.umd.js"><\/script>');
+    </script>
     <!-- Leaflet & MarkerCluster TIDAK dimuat di sini. Dimuat saat tab Progres Tagihan pertama dibuka (lihat ensureLeaflet). -->
     <script>
 /* progres-map.js: modul Peta Tunggakan Aktif untuk tab Progres Tagihan
@@ -1797,9 +1801,11 @@
     <script>
         const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxohEYzE3Th9LRITFZHlK4IAmsXN-byA88nTytdF2PQj2z8A82bicIJUOZliE1IDjo2WA/exec";
         
-        Chart.defaults.scale.grid.color = 'rgba(147,167,204,.12)'; 
-        Chart.defaults.font.family = "'Inter', sans-serif"; 
-        Chart.defaults.animation.duration = 250;
+        if (window.Chart) {
+            Chart.defaults.scale.grid.color = 'rgba(147,167,204,.12)';
+            Chart.defaults.font.family = "'Inter', sans-serif";
+            Chart.defaults.animation.duration = 250;
+        }
         
         let allData = { sla3: [], sla4: [], progres: [], petaRingkasan: [] };
         let rawData = [];
@@ -1879,7 +1885,7 @@
             HELPER UMUM, CHART UPSERT & ENGINE ANIMASI ANGKA BERGERAK
         ========================================================== */
         function upsertChart(existingChart, canvasEl, config) {
-            if (!canvasEl) return existingChart;
+            if (!canvasEl || !window.Chart) return existingChart;
             if (existingChart && existingChart.canvas === canvasEl && document.body.contains(canvasEl)) {
                 existingChart.data.labels = config.data.labels;
                 config.data.datasets.forEach((ds, i) => {
@@ -2292,7 +2298,7 @@
                 console.error("Gagal memuat data:", error);
                 alert("Gagal memuat data dari server: " + error.message);
             } finally {
-                requestAnimationFrame(() => hideLoading());
+                hideLoading();
             }
         }
 
@@ -2305,7 +2311,7 @@
                 console.error("Gagal refresh data:", error);
                 alert("Gagal menyinkronkan data: " + error.message);
             } finally {
-                requestAnimationFrame(() => hideLoading());
+                hideLoading();
             }
         }
 
