@@ -1341,12 +1341,6 @@
             html body #leaderboardBody td:not(:first-child) * { margin-top:0; font-size:.75rem !important; }
         }
     </style>
-    <script>
-        /* Garis grafik dibuat redup untuk tema gelap */
-        if (window.Chart) Chart.register({ id:'gridRedup', beforeUpdate(c) {
-            Object.values(c.options.scales || {}).forEach(a => { a.grid = a.grid || {}; a.grid.color = 'rgba(147,167,204,.12)'; a.border = a.border || {}; a.border.color = 'rgba(147,167,204,.25)'; });
-        } });
-    </script>
     <style>
         /* Layar loading berdiri sendiri: tetap rapi walau Tailwind belum selesai dimuat */
         html body #loadingOverlay { background:#071022; }
@@ -1803,7 +1797,7 @@
     <script>
         const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxohEYzE3Th9LRITFZHlK4IAmsXN-byA88nTytdF2PQj2z8A82bicIJUOZliE1IDjo2WA/exec";
         
-        Chart.defaults.scale.grid.color = '#f1f5f9'; 
+        Chart.defaults.scale.grid.color = 'rgba(147,167,204,.12)'; 
         Chart.defaults.font.family = "'Inter', sans-serif"; 
         Chart.defaults.animation.duration = 250;
         
