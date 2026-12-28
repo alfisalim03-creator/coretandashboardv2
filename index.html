@@ -1188,6 +1188,48 @@
             #leaderboardBody svg, #progresBody svg, #leaderboardHeadRow svg { width: .75rem; height: .75rem; margin-left: 0; }
         }
     </style>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+    <style>
+        /* ===== REDESIGN: biru tua + aksen emas ===== */
+        :root { --navy:#0b2447; --biru:#1d4ed8; --emas:#f5b942; --latar:#eef2f8; --garis:#dbe3ef; }
+        body { font-family:'Plus Jakarta Sans','Inter',sans-serif; background:var(--latar); }
+        #dashboardWrapper .bg-white.rounded-2xl { border:1px solid var(--garis); box-shadow:0 6px 18px -12px rgba(11,36,71,.35); }
+
+        /* Header */
+        #dashboardWrapper > div:first-child { background:var(--navy); border:0; border-bottom:4px solid var(--emas); border-radius:1.25rem; padding:1.5rem; }
+        #dashboardWrapper > div:first-child h1 { color:#fff; font-weight:800; letter-spacing:-.02em; }
+        #dashboardWrapper > div:first-child p { color:#b9c8e2; }
+
+        /* Menu utama */
+        #dashboardWrapper > div:has(#btnSla3) { background:#fff; border:1px solid var(--garis); border-radius:1rem; padding:.5rem; }
+        #dashboardWrapper #btnSla3, #dashboardWrapper #btnProgres { border:0; box-shadow:none; }
+        #dashboardWrapper #btnSla3.bg-indigo-600, #dashboardWrapper #btnProgres.bg-rose-500 { background:var(--navy); color:#fff; box-shadow:inset 0 -3px 0 var(--emas); }
+
+        /* Kartu ringkasan utama */
+        #dashboardWrapper div:has(> #totalRupiah) { background:var(--navy); border:0; }
+        #dashboardWrapper div:has(> #totalRupiah) p { color:#b9c8e2; }
+        #dashboardWrapper #totalRupiah { color:var(--emas); font-weight:800; }
+        #dashboardWrapper div:has(> #totalTiket) { background:var(--biru); border:0; }
+        #dashboardWrapper div:has(> #totalTiket) p, #dashboardWrapper #totalTiket { color:#fff; }
+
+        /* Kartu kategori: garis atas berwarna, bukan garis samping */
+        #dashboardWrapper div:has(> #teleRev), #dashboardWrapper div:has(> #retRev), #dashboardWrapper div:has(> #winRev),
+        #dashboardWrapper div:has(> #progTargetRp), #dashboardWrapper div:has(> #progLunasRp), #dashboardWrapper div:has(> div > #progSisaRp) { border-left-width:1px; border-top:4px solid var(--biru); }
+        #dashboardWrapper div:has(> #retRev) { border-top-color:#6d28d9; }
+        #dashboardWrapper div:has(> #winRev), #dashboardWrapper div:has(> #progLunasRp) { border-top-color:#059669; }
+        #dashboardWrapper div:has(> div > #progSisaRp) { border-top-color:#e11d48; }
+
+        /* Judul bagian & isian */
+        #dashboardWrapper h3[id$="Title"] { font-size:1rem; font-weight:800; color:var(--navy); }
+        #dashboardWrapper select, #dashboardWrapper div:has(> input[type="date"]) { background:#f6f8fc; border-color:var(--garis); }
+        #dashboardWrapper select:focus-visible, #dashboardWrapper button:focus-visible { outline:3px solid var(--emas); outline-offset:2px; }
+
+        /* Tabel */
+        #leaderboardHeadRow, #dashboardWrapper thead tr.bg-slate-50 { background:#e4ebf7; }
+        #leaderboardBody tr:nth-child(even), #progresBody tr:nth-child(even) { background:#f7f9fd; }
+
+        @media (max-width:639px) { #dashboardWrapper > div:first-child { padding:1rem; border-radius:1rem; } }
+    </style>
 </head>
 <body class="p-3 sm:p-6 text-slate-800">
 
