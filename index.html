@@ -1347,6 +1347,15 @@
             Object.values(c.options.scales || {}).forEach(a => { a.grid = a.grid || {}; a.grid.color = 'rgba(147,167,204,.12)'; a.border = a.border || {}; a.border.color = 'rgba(147,167,204,.25)'; });
         } });
     </script>
+    <style>
+        /* Layar loading berdiri sendiri: tetap rapi walau Tailwind belum selesai dimuat */
+        html body #loadingOverlay { background:#071022; }
+        #loadingOverlay > div { display:flex; align-items:center; gap:1rem; padding:1rem 1.5rem; border:1px solid var(--line); border-radius:1rem; background:var(--panel); }
+        #loadingOverlay h4, #loadingOverlay p { margin:0; font-size:.875rem; }
+        #loadingOverlay p { font-size:.7rem; color:var(--mute); }
+        #loadingOverlay .animate-spin { box-sizing:border-box; flex:0 0 1.5rem; width:1.5rem; height:1.5rem; border:4px solid var(--cyan); border-top-color:transparent; border-radius:999px; animation:putar 1s linear infinite; }
+        @keyframes putar { to { transform:rotate(360deg); } }
+    </style>
 </head>
 <body class="p-3 sm:p-6 text-slate-800">
 
