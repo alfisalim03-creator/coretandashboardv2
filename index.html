@@ -1174,23 +1174,19 @@
             top: 0; left: 0; width: 100%; height: 100%;
             opacity: 0; cursor: pointer;
         }
-        /* ===== TATA LETAK RESPONSIF: DESKTOP (menu samping) & PONSEL (menu geser) ===== */
-        #appLayout { display: grid; grid-template-columns: minmax(0,1fr); gap: 1rem; align-items: start; }
-        #appMain, #appSidebar { min-width: 0; }
-        #appSidebar { display: flex; gap: .5rem; overflow-x: auto; padding-bottom: .25rem; }
-        #appSidebar #appMenu { display: contents; }
-        #appSidebar button { flex: 1 0 6.5rem; width: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .25rem; padding: .7rem .5rem; white-space: normal; line-height: 1.2; font-size: .75rem; text-align: center; }
-        #appSidebar button.hidden { display: none; }
-        #appSidebar button::before { font-size: 1.25rem; }
-        #appSidebar button svg { display: none; }
+        /* ===== NAVIGASI: dua tab horizontal di bawah header (desktop & ponsel) ===== */
+        #appMain { min-width: 0; }
+        #appTabs { display: flex; gap: .5rem; padding: .25rem .25rem .75rem; }
+        #appTabs button { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: .5rem; padding: .6rem 1.1rem; font-size: .875rem; white-space: nowrap; }
+        #appTabs button.hidden { display: none; }
+        #appTabs button::before { font-size: 1rem; }
+        #appTabs button svg { display: none; }
         #btnSla3::before { content: "💰"; }
         #btnProgres::before { content: "📈"; }
         #btnRefresh::before { content: "🔄"; }
-
-        @media (min-width: 1024px) {
-            #appLayout { grid-template-columns: 230px minmax(0,1fr); gap: 1.25rem; }
-            #appSidebar { position: sticky; top: 1rem; flex-direction: column; overflow: visible; background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; padding: .75rem; }
-            #appSidebar button { flex: 0 0 auto; width: 100%; flex-direction: row; justify-content: flex-start; gap: .75rem; padding: .85rem 1rem; font-size: .875rem; text-align: left; }
+        @media (max-width:639px) {
+            #appTabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); overflow:visible; }
+            #appTabs button { padding:.55rem .4rem; font-size:.8rem; white-space:normal; line-height:1.25; }
         }
 
         @media (max-width: 639px) {
@@ -1246,9 +1242,9 @@
         body::before { content:""; position:fixed; inset:-20%; z-index:-1; background:radial-gradient(40% 35% at 20% 15%,rgba(34,211,238,.16),transparent 70%),radial-gradient(40% 40% at 85% 30%,rgba(99,102,241,.2),transparent 70%); animation:aurora 18s ease-in-out infinite alternate; pointer-events:none; }
         @keyframes aurora { to { transform:translate(4%,6%) scale(1.08); } }
 
-        html body .bg-white, html body #appSidebar { background:var(--panel); }
+        html body .bg-white { background:var(--panel); }
         html body .bg-slate-50, html body .bg-slate-100 { background-color:var(--panel2); }
-        html body .border-slate-100, html body .border-slate-200, html body #appSidebar { border-color:var(--line); }
+        html body .border-slate-100, html body .border-slate-200 { border-color:var(--line); }
         html body .divide-slate-100 > * { border-color:var(--line); }
         html body .text-slate-800, html body .text-slate-700, html body .text-slate-600 { color:var(--ink); }
         html body .text-slate-500, html body .text-slate-400 { color:var(--mute); }
@@ -1266,9 +1262,9 @@
         html body #appHeader h1 { color:#fff; font-weight:800; letter-spacing:-.025em; }
 
         /* Menu */
-        html body #appSidebar button { background:transparent; border:0; color:var(--mute); box-shadow:none; border-radius:.9rem; transition:background .2s,color .2s; }
-        html body #appSidebar button:hover { background:var(--panel2); color:var(--ink); }
-        html body #appSidebar #btnSla3.bg-indigo-600, html body #appSidebar #btnProgres.bg-rose-500 { background:linear-gradient(135deg,#22d3ee,#6366f1); color:#fff; box-shadow:0 8px 24px -8px rgba(34,211,238,.7); }
+        html body #appTabs button { background:var(--panel); border:1px solid var(--line); color:var(--mute); box-shadow:none; border-radius:.9rem; transition:background .2s,color .2s; }
+        html body #appTabs button:hover { background:var(--panel2); color:var(--ink); }
+        html body #appTabs #btnSla3.bg-indigo-600, html body #appTabs #btnProgres.bg-rose-500 { background:linear-gradient(135deg,#22d3ee,#6366f1); border-color:transparent; color:#fff; box-shadow:0 8px 24px -8px rgba(34,211,238,.7); }
         html body #btnPrepaid.bg-white, html body #btnPostpaid.bg-white, html body #btnAllType.bg-white { background:var(--cyan); color:#06202b; }
 
         /* Kartu angka */
@@ -1295,12 +1291,6 @@
 
         @media (min-width:1280px) {
             #slaContainer > div:last-child { display:flex; flex-direction:column; }
-        }
-        /* Ponsel & tablet: menu pindah ke bawah, mudah dijangkau jempol */
-        @media (max-width:1023px) {
-            html body #appSidebar { position:fixed; left:.5rem; right:.5rem; bottom:calc(.5rem + env(safe-area-inset-bottom,0px)); z-index:45; padding:.4rem; border:1px solid var(--line); border-radius:1.25rem; box-shadow:0 12px 30px rgba(0,0,0,.5); }
-            html body #appSidebar button { flex:1 1 0; min-width:0; padding:.5rem .25rem; font-size:.68rem; }
-            #dashboardWrapper { padding-bottom:6rem; }
         }
         @media (prefers-reduced-motion:reduce) { body::before, #appHeader::after, #progBarFill, #slaContainer > *, #progresContainer > * { animation:none; } }
     </style>
@@ -1416,10 +1406,8 @@
         <!-- SLOT BANNER TEMA HARI BESAR (di bawah header, tepat di atas tombol tab) -->
         <div id="holidayBannerSlot" class="hidden"></div>
 
-        <div id="appLayout">
-        <!-- TAB SWITCHER MAIN -->
-        <nav id="appSidebar" class="hide-scrollbar" aria-label="Menu dashboard">
-            <div id="appMenu">
+        <!-- NAVIGASI TAB: di bawah header, sama di desktop dan ponsel -->
+        <nav id="appTabs" class="hide-scrollbar" aria-label="Menu dashboard">
                 <button onclick="switchTab('sla3')" id="btnSla3" class="flex-shrink-0 whitespace-nowrap w-auto px-5 py-3 rounded-xl font-semibold text-sm transition-all shadow-sm bg-indigo-600 text-white text-center">
                     Pencapaian Collection
                 </button>
@@ -1429,8 +1417,6 @@
                 <button onclick="switchTab('progres')" id="btnProgres" class="flex-shrink-0 whitespace-nowrap w-auto px-5 py-3 rounded-xl font-semibold text-sm transition-all shadow-sm bg-white text-slate-600 border border-slate-200 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 text-center flex items-center justify-center gap-2">
                     Progres Tagihan
                 </button>
-            </div>
-
         </nav>
 
         <div id="appMain">
@@ -1816,7 +1802,6 @@
             </div>
         </div>
     </div><!-- /appMain -->
-        </div><!-- /appLayout -->
     </div>
     <script>
         const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxohEYzE3Th9LRITFZHlK4IAmsXN-byA88nTytdF2PQj2z8A82bicIJUOZliE1IDjo2WA/exec";
