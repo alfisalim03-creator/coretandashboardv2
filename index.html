@@ -1444,6 +1444,10 @@
         #bottomCard .text-slate-400 { color: #64748b; }
         #bottomCard .border-emerald-400, #bottomCard .border-amber-400, #bottomCard .border-rose-400 { border-color: rgba(148,163,184,.25); }
         #bottomCard tr.group:hover > td { filter: brightness(1.12); }
+        .bottom-table-desktop { display: none; }
+        @media (min-width: 640px) { .bottom-table-desktop { display: block; } }
+        #bottomCard .border-slate-300 { border-color: rgba(148,163,184,.22); }
+        #bottomCard .bg-slate-300 { background-color: rgba(148,163,184,.25); }
     </style>
     <style>
         /* ===== FILTER: tab di header kartu, tombol aksi di baris tanggal (kanan) ===== */
@@ -1525,8 +1529,6 @@
                         <select id="filterRegion" onchange="applyFilter()" class="px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 bg-slate-50 font-semibold text-slate-700">
                             <option value="ALL">Semua Region</option>
                         </select>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-2.5">
                         <div class="flex items-center gap-2 bg-white border border-slate-200 px-3.5 py-1.5 rounded-xl shadow-sm focus-within:border-indigo-500 focus-within:ring-1 focus-within:ring-indigo-500 transition-all">
                             <span class="text-xs font-semibold text-slate-500 whitespace-nowrap">📅 Rentang:</span>
                             <input type="date" id="startDate" onclick="try{this.showPicker();}catch(e){}" onchange="applyFilter()" class="text-sm bg-transparent border-none focus:outline-none focus:ring-0 text-slate-700 cursor-pointer font-medium w-[110px] sm:w-[120px]">
@@ -1732,7 +1734,7 @@
                                 <span class="text-xs font-bold text-indigo-900">SLA 3: REVENUE (Target ≥ Rp 230.000.000)</span>
                                 <span id="bottomSla3Info" class="text-[11px] font-medium text-indigo-700 tabular-nums">Menampilkan 3 agen terbawah dengan Revenue &lt; Rp 230 Jt</span>
                             </div>
-                            <div class="overflow-x-auto overflow-y-auto table-scroll border border-slate-300 rounded-xl" style="max-height: 620px;">
+                            <div class="bottom-table-desktop overflow-x-auto overflow-y-auto table-scroll border border-slate-300 rounded-xl" style="max-height: 620px;">
                                 <table class="w-full text-left border-separate border-spacing-0 min-w-[820px]">
                                     <thead id="bottomSla3Head" class="sticky top-0 z-20"></thead>
                                     <tbody id="bottomSla3Body" class="text-xs sm:text-[13px]">
@@ -1740,6 +1742,7 @@
                                     </tbody>
                                 </table>
                             </div>
+                            <div id="bottomSla3Cards" class="sm:hidden space-y-2"><p class="text-center text-slate-400 text-sm py-6">Memuat data...</p></div>
                         </div>
 
                         <!-- PANEL TABEL 2: SLA 4 (EFEKTIFITAS < 40%) -->
@@ -1748,7 +1751,7 @@
                                 <span class="text-xs font-bold text-sky-900">SLA 4: EFEKTIFITAS (Target ≥ 40%)</span>
                                 <span id="bottomSla4Info" class="text-[11px] font-medium text-sky-700 tabular-nums">Menampilkan 3 agen terbawah dengan Efektifitas &lt; 40%</span>
                             </div>
-                            <div class="overflow-x-auto overflow-y-auto table-scroll border border-slate-300 rounded-xl" style="max-height: 620px;">
+                            <div class="bottom-table-desktop overflow-x-auto overflow-y-auto table-scroll border border-slate-300 rounded-xl" style="max-height: 620px;">
                                 <table class="w-full text-left border-separate border-spacing-0 min-w-[820px]">
                                     <thead id="bottomSla4Head" class="sticky top-0 z-20"></thead>
                                     <tbody id="bottomSla4Body" class="text-xs sm:text-[13px]">
@@ -1756,6 +1759,7 @@
                                     </tbody>
                                 </table>
                             </div>
+                            <div id="bottomSla4Cards" class="sm:hidden space-y-2"><p class="text-center text-slate-400 text-sm py-6">Memuat data...</p></div>
                         </div>
 
                     </div>
@@ -2891,6 +2895,7 @@
                 const emptyRow = '<tr><td colspan="8" class="p-4 text-center text-slate-400">Belum ada data periode yang mencukupi</td></tr>';
                 body3.innerHTML = emptyRow;
                 body4.innerHTML = emptyRow;
+                ['bottomSla3Cards', 'bottomSla4Cards'].forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = '<p class="text-center text-slate-400 text-sm py-4">Belum ada data periode yang mencukupi</p>'; });
                 lastBottomStreakCounts = { sla3: 0, sla4: 0 };
                 updateStreakToggleUI();
                 return;
@@ -2963,6 +2968,7 @@
                 RENDER TABEL 1: SLA 3 (REVENUE < 230.000.000)
             ---------------------------------------------------------- */
             let htmlRowsSla3 = '';
+            let cardsHtmlSla3 = '';
             let globalIdx3 = 0;
             let totalStreakSla3 = 0;
             let visibleCountSla3 = 0;
@@ -3043,6 +3049,23 @@
                         ? `<td rowspan="${visibleEntries.length}" class="py-2 px-3 text-center align-middle font-bold text-slate-800 bg-white border-r border-b-2 border-slate-400 whitespace-nowrap">${escapeHtml(reg)}</td>`
                         : '';
 
+                    if (idxInReg === 0) {
+                        cardsHtmlSla3 += `<div class="flex items-center gap-2 pt-2"><span class="text-xs font-bold text-slate-700">${escapeHtml(reg)}</span><span class="flex-1 h-px bg-slate-300"></span></div>`;
+                    }
+                    const chipSla3 = (monthObj) => {
+                        const rev = item.months[monthObj.periodStr].rev || 0;
+                        const pct = TARGET_REV_SLA3 > 0 ? (rev / TARGET_REV_SLA3) * 100 : 0;
+                        const bulanKecil = monthObj.periodStr.slice(0, 3).toUpperCase();
+                        const firstInfo = agentFirstPeriod[item.agent];
+                        if (rev === 0 && firstInfo && firstInfo.date > parsePeriodeToDate(monthObj.periodStr)) {
+                            return `<div class="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-center"><p class="text-[10px] font-semibold text-slate-500">${bulanKecil}</p><p class="text-xs font-semibold text-slate-500">Baru</p></div>`;
+                        }
+                        const statusKey = rev >= TARGET_REV_SLA3 ? 'pass' : (bottom3SetByMonth[monthObj.periodStr].has(item.agent) ? 'bottom3' : 'under');
+                        const meta = getStatusMeta(statusKey);
+                        return `<div title="${escapeHtml(meta.label)}" class="rounded-lg px-2 py-1.5 text-right ${meta.cls}"><p class="text-[10px] font-semibold">${bulanKecil}</p><p class="text-xs font-bold tabular-nums">${formatRpRingkas(rev)}</p><p class="text-[11px] font-semibold tabular-nums">${pct.toFixed(1).replace('.', ',')}%</p></div>`;
+                    };
+                    cardsHtmlSla3 += `<div class="rounded-xl border border-slate-300 p-3 ${isStreak ? 'bg-rose-50' : 'bg-white'}"><div class="flex items-center justify-between gap-2"><p class="text-sm font-semibold text-slate-800 break-words">${escapeHtml(item.agent.toUpperCase())}</p>${streakHtml}</div><div class="grid grid-cols-3 gap-1.5 mt-2">${chipSla3(months[0])}${chipSla3(months[1])}${chipSla3(months[2])}</div></div>`;
+
                     htmlRowsSla3 += `
                         <tr class="group transition-colors">
                             <td class="sticky left-0 z-10 py-2 px-3 font-semibold text-slate-800 ${nameBgClass} ${rowBorderClass} border-r border-slate-300 sticky-col-shadow whitespace-nowrap transition-colors">
@@ -3074,11 +3097,14 @@
                     ? `Tidak ditemukan agen/region yang cocok dengan "${escapeHtml(bottomSearchQuery)}".`
                     : `Tidak ada agen di bawah target Rp 230.000.000 pada ${escapeHtml(m2Key)}.`);
             body3.innerHTML = htmlRowsSla3 || `<tr><td colspan="8" class="p-6 text-center text-slate-400 font-medium">${emptyMsg3}</td></tr>`;
+            const cards3El = document.getElementById('bottomSla3Cards');
+            if (cards3El) cards3El.innerHTML = cardsHtmlSla3 || `<p class="text-center text-slate-400 font-medium text-sm py-6">${emptyMsg3}</p>`;
 
             /* ----------------------------------------------------------
                 RENDER TABEL 2: SLA 4 (EFEKTIFITAS < 40%)
             ---------------------------------------------------------- */
             let htmlRowsSla4 = '';
+            let cardsHtmlSla4 = '';
             let globalIdx4 = 0;
             let totalStreakSla4 = 0;
             let visibleCountSla4 = 0;
@@ -3177,6 +3203,26 @@
                         ? `<td rowspan="${visibleEntries.length}" class="py-2 px-3 text-center align-middle font-bold text-slate-800 bg-white border-r border-b-2 border-slate-400 whitespace-nowrap">${escapeHtml(reg)}</td>`
                         : '';
 
+                    if (idxInReg === 0) {
+                        cardsHtmlSla4 += `<div class="flex items-center gap-2 pt-2"><span class="text-xs font-bold text-slate-700">${escapeHtml(reg)}</span><span class="flex-1 h-px bg-slate-300"></span></div>`;
+                    }
+                    const chipSla4 = (monthObj) => {
+                        const mData = item.months[monthObj.periodStr];
+                        const eff = getEff(item, monthObj.periodStr);
+                        const bulanKecil = monthObj.periodStr.slice(0, 3).toUpperCase();
+                        const firstInfo = agentFirstPeriod[item.agent];
+                        if (eff === null && firstInfo && firstInfo.date > parsePeriodeToDate(monthObj.periodStr)) {
+                            return `<div class="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-center"><p class="text-[10px] font-semibold text-slate-500">${bulanKecil}</p><p class="text-xs font-semibold text-slate-500">Baru</p></div>`;
+                        }
+                        if (eff === null) {
+                            return `<div class="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-center"><p class="text-[10px] font-semibold text-slate-500">${bulanKecil}</p><p class="text-xs text-slate-400">-</p></div>`;
+                        }
+                        const statusKey = eff >= TARGET_EFF_SLA4 ? 'pass' : (bottom3EffSetByMonth[monthObj.periodStr].has(item.agent) ? 'bottom3' : 'under');
+                        const meta = getStatusMeta(statusKey);
+                        return `<div title="${escapeHtml(meta.label)}" class="rounded-lg px-2 py-1.5 text-right ${meta.cls}"><p class="text-[10px] font-semibold">${bulanKecil}</p><p class="text-xs font-bold tabular-nums">${mData.plg.toLocaleString('id-ID')} / ${mData.outbound.toLocaleString('id-ID')}</p><p class="text-[11px] font-semibold tabular-nums">${eff.toFixed(1).replace('.', ',')}%</p></div>`;
+                    };
+                    cardsHtmlSla4 += `<div class="rounded-xl border border-slate-300 p-3 ${isStreak ? 'bg-rose-50' : 'bg-white'}"><div class="flex items-center justify-between gap-2"><p class="text-sm font-semibold text-slate-800 break-words">${escapeHtml(item.agent.toUpperCase())}</p>${streakHtml}</div><div class="grid grid-cols-3 gap-1.5 mt-2">${chipSla4(months[0])}${chipSla4(months[1])}${chipSla4(months[2])}</div></div>`;
+
                     htmlRowsSla4 += `
                         <tr class="group transition-colors">
                             <td class="sticky left-0 z-10 py-2 px-3 font-semibold text-slate-800 ${nameBgClass} ${rowBorderClass} border-r border-slate-300 sticky-col-shadow whitespace-nowrap transition-colors">
@@ -3208,9 +3254,17 @@
                     ? `Tidak ditemukan agen/region yang cocok dengan "${escapeHtml(bottomSearchQuery)}".`
                     : `Tidak ada agen dengan efektifitas di bawah 40% pada ${escapeHtml(m2Key)}.`);
             body4.innerHTML = htmlRowsSla4 || `<tr><td colspan="8" class="p-6 text-center text-slate-400 font-medium">${emptyMsg4}</td></tr>`;
+            const cards4El = document.getElementById('bottomSla4Cards');
+            if (cards4El) cards4El.innerHTML = cardsHtmlSla4 || `<p class="text-center text-slate-400 font-medium text-sm py-6">${emptyMsg4}</p>`;
 
             lastBottomStreakCounts = { sla3: totalStreakSla3, sla4: totalStreakSla4 };
             updateStreakToggleUI();
+        }
+
+        function formatRpRingkas(n) {
+            if (n >= 1e9) return (n / 1e9).toFixed(2).replace('.', ',') + ' M';
+            if (n >= 1e6) return (n / 1e6).toFixed(1).replace('.', ',') + ' jt';
+            return Math.round(n).toLocaleString('id-ID');
         }
 
         function getStatusMeta(status) {
