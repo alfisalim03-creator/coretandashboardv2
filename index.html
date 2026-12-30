@@ -1367,6 +1367,67 @@
         .billing-tabs > button { padding:.6rem .5rem; font-size:.8125rem; white-space:nowrap; text-align:center; }
         @media (min-width:640px) { .billing-tabs > button { padding:.65rem 1rem; font-size:.875rem; } }
     </style>
+    <style>
+        /* Simbol Kedip Elegan untuk 3 Bulan Berturut-turut */
+        @keyframes streakPing {
+            0% { transform: scale(0.85); opacity: 0.85; }
+            70% { transform: scale(2.2); opacity: 0; }
+            100% { transform: scale(2.2); opacity: 0; }
+        }
+        @keyframes streakPulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.45; transform: scale(0.88); }
+        }
+        .streak-beacon {
+            position: relative;
+            display: inline-flex;
+            width: 9px;
+            height: 9px;
+            flex-shrink: 0;
+        }
+        .streak-beacon-ring {
+            position: absolute;
+            inset: 0;
+            border-radius: 9999px;
+            background-color: #f43f5e;
+            animation: streakPing 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+        }
+        .streak-beacon-dot {
+            position: relative;
+            display: inline-flex;
+            width: 9px;
+            height: 9px;
+            border-radius: 9999px;
+            background-color: #e11d48;
+            box-shadow: 0 0 6px rgba(225, 29, 72, 0.55);
+            animation: streakPulse 1.8s ease-in-out infinite;
+        }
+
+        /* Kolom Sticky Nama Agen */
+        .sticky-col-shadow {
+            box-shadow: 3px 0 6px -3px rgba(15, 23, 42, 0.16);
+        }
+        @media (prefers-reduced-motion: reduce) { .streak-beacon-ring, .streak-beacon-dot { animation: none; } }
+    </style>
+    <style>
+        /* ===== KARTU 3 AGEN TERBAWAH: penyesuaian tema gelap ===== */
+        html body .bg-indigo-50\/70 { background:rgba(99,102,241,.16); }
+        html body .bg-rose-50\/80 { background:rgba(251,113,133,.14); }
+        html body .bg-sky-50\/70 { background:rgba(56,189,248,.12); }
+        html body .border-rose-200 { border-color:rgba(251,113,133,.4); }
+        html body .border-indigo-100, html body .border-sky-100 { border-color:rgba(129,140,248,.28); }
+        html body .text-indigo-900, html body .text-sky-900 { color:#e0e7ff; }
+        html body .text-indigo-700, html body .text-sky-700 { color:#c7d2fe; }
+        html body .bg-amber-100 { background:rgba(251,191,36,.16); }
+        html body .text-amber-950 { color:#fde68a; }
+        html body .border-amber-400 { border-color:rgba(251,191,36,.55); }
+        html body .bg-rose-200 { background:rgba(251,113,133,.24); }
+        html body .text-rose-950 { color:#ffe4e6; }
+        html body .text-rose-700 { color:#fda4af; }
+        html body .border-rose-200, html body .border-rose-400 { border-color:rgba(251,113,133,.4); }
+        html body .text-emerald-950 { color:#d1fae5; }
+        html body .border-emerald-400 { border-color:rgba(52,211,153,.5); }
+    </style>
 </head>
 <body class="p-3 sm:p-6 text-slate-800">
 
@@ -1538,6 +1599,141 @@
                                 <tr><td colspan="5" class="p-4 text-center text-slate-400">Memuat data...</td></tr>
                             </tbody>
                         </table>
+                    </div>
+                </div>
+
+                <!-- KARTU PALING BAWAH: 2 Tabel dalam 1 Kartu (Bisa Digulir Kiri/Kanan) -->
+                <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-100 flex flex-col overflow-hidden">
+                    <!-- Header Kartu + Kontrol Geser Kiri/Kanan -->
+                    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+                                <svg class="w-4 h-4 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 17h8m0 0V9m0 8l-8-8-4 4-6-6" />
+                                </svg>
+                                <span>3 Agen Terbawah per Region (3 Bulan Berturut-turut)</span>
+                            </h3>
+                            <p id="bottomAgentsSubtitle" class="text-[11px] text-slate-400 mt-0.5 tabular-nums">Periode 3 bulan terakhir per region</p>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                            <div class="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200">
+                                <button type="button" id="btnScrollTable1" onclick="scrollBottomTable(0)" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-indigo-600 shadow-sm transition-all duration-200">
+                                    SLA 3: Revenue
+                                </button>
+                                <button type="button" id="btnScrollTable2" onclick="scrollBottomTable(1)" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-700 transition-all duration-200">
+                                    SLA 4: Efektifitas
+                                </button>
+                            </div>
+                            <div class="inline-flex items-center gap-1">
+                                <button type="button" onclick="scrollBottomTable(0)" title="Tabel SLA 3" aria-label="Geser ke tabel SLA 3" class="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition-colors active:scale-95">
+                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+                                </button>
+                                <button type="button" onclick="scrollBottomTable(1)" title="Tabel SLA 4" aria-label="Geser ke tabel SLA 4" class="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition-colors active:scale-95">
+                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Toolbar Search & Toggle Kritis -->
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-3 pb-2">
+                        <div class="relative w-full sm:w-80">
+                            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z" />
+                            </svg>
+                            <input
+                                type="text"
+                                id="bottomAgentsSearch"
+                                oninput="onBottomSearchInput(this.value)"
+                                placeholder="Cari nama agen atau region..."
+                                aria-label="Cari nama agen atau region pada tabel 3 terbawah"
+                                class="w-full pl-9 pr-8 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-slate-700 placeholder:text-slate-400 transition-all"
+                            >
+                            <button
+                                type="button"
+                                id="btnClearBottomSearch"
+                                onclick="clearBottomSearch()"
+                                title="Hapus pencarian"
+                                aria-label="Hapus pencarian"
+                                class="hidden absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors"
+                            >
+                                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button
+                                type="button"
+                                id="btnToggleStreakOnly"
+                                onclick="toggleStreakOnlyFilter()"
+                                aria-pressed="false"
+                                class="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold border border-rose-200 bg-rose-50/80 text-rose-700 hover:bg-rose-100 transition-all duration-200 active:scale-[0.98]"
+                            >
+                                <span class="streak-beacon"><span class="streak-beacon-ring"></span><span class="streak-beacon-dot"></span></span>
+                                <span>Hanya 3 Bulan Berturut-turut</span>
+                                <span id="streakCountBadge" class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-bold bg-white text-rose-700 border border-rose-200 tabular-nums">0</span>
+                            </button>
+                        </div>
+                    </div>
+
+                   <!-- Legenda Warna Kondisi -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 py-2.5 text-[11px] border-b border-slate-100 mb-3">
+                        <span class="text-slate-500 font-medium">Keterangan warna:</span>
+                        <div class="flex flex-wrap items-center gap-2 font-semibold">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded bg-emerald-100 text-emerald-950 border border-emerald-400">
+                                Capai Target
+                            </span>
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded bg-amber-100 text-amber-950 border border-amber-400">
+                                Di Bawah Target (Bukan 3 Terbawah)
+                            </span>
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded bg-rose-200 text-rose-950 border border-rose-400">
+                                Di Bawah Target &amp; 3 Terbawah
+                            </span>
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200" title="Agen masuk 3 terbawah di bawah target selama 3 bulan berturut-turut">
+                                <span class="streak-beacon"><span class="streak-beacon-ring"></span><span class="streak-beacon-dot"></span></span>
+                                3 Bulan Berturut-turut
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Wadah Scroll Horizontal untuk 2 Tabel -->
+                    <div id="bottomTablesScroll" onscroll="onBottomTablesScroll()" class="relative flex overflow-x-auto snap-x snap-mandatory gap-6 pb-2 scroll-smooth table-scroll">
+
+                        <!-- PANEL TABEL 1: SLA 3 (REVENUE < 230.000.000) -->
+                        <div class="w-full flex-shrink-0 snap-start space-y-2">
+                            <div class="flex flex-wrap items-center justify-between gap-2 bg-indigo-50/70 border border-indigo-100 px-3.5 py-2 rounded-xl">
+                                <span class="text-xs font-bold text-indigo-900">SLA 3: REVENUE (Target ≥ Rp 230.000.000)</span>
+                                <span id="bottomSla3Info" class="text-[11px] font-medium text-indigo-700 tabular-nums">Menampilkan 3 agen terbawah dengan Revenue &lt; Rp 230 Jt</span>
+                            </div>
+                            <div class="overflow-x-auto overflow-y-auto table-scroll border border-slate-300 rounded-xl" style="max-height: 620px;">
+                                <table class="w-full text-left border-separate border-spacing-0 min-w-[820px]">
+                                    <thead id="bottomSla3Head" class="sticky top-0 z-20"></thead>
+                                    <tbody id="bottomSla3Body" class="text-xs sm:text-[13px]">
+                                        <tr><td colspan="8" class="p-4 text-center text-slate-400">Memuat data...</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- PANEL TABEL 2: SLA 4 (EFEKTIFITAS < 40%) -->
+                        <div class="w-full flex-shrink-0 snap-start space-y-2">
+                            <div class="flex flex-wrap items-center justify-between gap-2 bg-sky-50/70 border border-sky-100 px-3.5 py-2 rounded-xl">
+                                <span class="text-xs font-bold text-sky-900">SLA 4: EFEKTIFITAS (Target ≥ 40%)</span>
+                                <span id="bottomSla4Info" class="text-[11px] font-medium text-sky-700 tabular-nums">Menampilkan 3 agen terbawah dengan Efektifitas &lt; 40%</span>
+                            </div>
+                            <div class="overflow-x-auto overflow-y-auto table-scroll border border-slate-300 rounded-xl" style="max-height: 620px;">
+                                <table class="w-full text-left border-separate border-spacing-0 min-w-[820px]">
+                                    <thead id="bottomSla4Head" class="sticky top-0 z-20"></thead>
+                                    <tbody id="bottomSla4Body" class="text-xs sm:text-[13px]">
+                                        <tr><td colspan="8" class="p-4 text-center text-slate-400">Memuat data...</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
                     </div>
                 </div>
             </div>
@@ -2478,6 +2674,538 @@
             applyFilterWithoutAnimation();
         }
 
+        let bottomSearchQuery = '';
+        let bottomOnlyStreak = false;
+        let activeBottomTableIdx = 0;
+        let lastBottomStreakCounts = { sla3: 0, sla4: 0 };
+        let bottomScrollRaf = null;
+
+        function getThreeConsecutiveMonths() {
+            const selectedYear = document.getElementById('filterTahunSla').value;
+            const selectedMonth = document.getElementById('filterBulanSla').value;
+            const selectedPeriod = (selectedYear !== 'ALL' && selectedMonth !== 'ALL')
+                ? `${selectedMonth} ${selectedYear}`
+                : 'ALL';
+            let anchorDate = null;
+
+            if (selectedPeriod && selectedPeriod !== 'ALL') {
+                anchorDate = parsePeriodeToDate(selectedPeriod);
+            } else {
+                const endDateVal = document.getElementById('endDate').value;
+                if (endDateVal) {
+                    const parsedEnd = parseYMD(endDateVal);
+                    if (parsedEnd) anchorDate = new Date(parsedEnd.getFullYear(), parsedEnd.getMonth(), 1);
+                }
+                if (!anchorDate || anchorDate.getTime() === 0) {
+                    const allPeriods = [...new Set(rawData.map(r => getPeriodFromDate(r['Tanggal'])).filter(Boolean))]
+                        .sort((a, b) => parsePeriodeToDate(b) - parsePeriodeToDate(a));
+                    if (allPeriods.length > 0) {
+                        anchorDate = parsePeriodeToDate(allPeriods[0]);
+                    }
+                }
+            }
+
+            if (!anchorDate || anchorDate.getTime() === 0) return [];
+
+            const months = [];
+            for (let offset = -2; offset <= 0; offset++) {
+                const d = new Date(anchorDate.getFullYear(), anchorDate.getMonth() + offset, 1);
+                const periodStr = `${bulanNames[d.getMonth()]} ${d.getFullYear()}`;
+                months.push({
+                    periodStr,
+                    monthNameUpper: bulanNames[d.getMonth()].toUpperCase(),
+                    year: d.getFullYear()
+                });
+            }
+            return months;
+        }
+
+        function onBottomSearchInput(val) {
+            bottomSearchQuery = String(val || '').trim();
+            const clearBtn = document.getElementById('btnClearBottomSearch');
+            if (clearBtn) clearBtn.classList.toggle('hidden', !val);
+            renderBottomTablesCard(document.getElementById('filterRegion').value);
+        }
+
+        function clearBottomSearch() {
+            bottomSearchQuery = '';
+            const searchEl = document.getElementById('bottomAgentsSearch');
+            if (searchEl) {
+                searchEl.value = '';
+                searchEl.focus();
+            }
+            const clearBtn = document.getElementById('btnClearBottomSearch');
+            if (clearBtn) clearBtn.classList.add('hidden');
+            renderBottomTablesCard(document.getElementById('filterRegion').value);
+        }
+
+        function toggleStreakOnlyFilter() {
+            bottomOnlyStreak = !bottomOnlyStreak;
+            updateStreakToggleUI();
+            renderBottomTablesCard(document.getElementById('filterRegion').value);
+        }
+
+        function updateStreakToggleUI() {
+            const btn = document.getElementById('btnToggleStreakOnly');
+            const badge = document.getElementById('streakCountBadge');
+            if (btn) {
+                btn.setAttribute('aria-pressed', bottomOnlyStreak ? 'true' : 'false');
+                if (bottomOnlyStreak) {
+                    btn.className = "inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold border border-rose-600 bg-rose-600 text-white shadow-sm hover:bg-rose-700 transition-all duration-200 active:scale-[0.98]";
+                } else {
+                    btn.className = "inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold border border-rose-200 bg-rose-50/80 text-rose-700 hover:bg-rose-100 transition-all duration-200 active:scale-[0.98]";
+                }
+            }
+            if (badge) {
+                const count = activeBottomTableIdx === 0 ? lastBottomStreakCounts.sla3 : lastBottomStreakCounts.sla4;
+                badge.innerText = String(count);
+                badge.className = bottomOnlyStreak
+                    ? "inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-bold bg-white/20 text-white border border-white/30 tabular-nums"
+                    : "inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-bold bg-white text-rose-700 border border-rose-200 tabular-nums";
+            }
+        }
+
+        function scrollBottomTable(index) {
+            const container = document.getElementById('bottomTablesScroll');
+            const targetPanel = container && container.children[index];
+            if (!container || !targetPanel) return;
+
+            const containerRect = container.getBoundingClientRect();
+            const panelRect = targetPanel.getBoundingClientRect();
+            const targetX = index === 0 ? 0 : Math.max(0, panelRect.left - containerRect.left + container.scrollLeft);
+
+            container.scrollTo({ left: targetX, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
+            activeBottomTableIdx = index;
+            updateBottomTableToggleUI(index);
+            updateStreakToggleUI();
+        }
+
+        function onBottomTablesScroll() {
+            if (bottomScrollRaf) return;
+            bottomScrollRaf = window.requestAnimationFrame(() => {
+                bottomScrollRaf = null;
+                const container = document.getElementById('bottomTablesScroll');
+                const panel2 = container && container.children[1];
+                if (!container || !panel2) return;
+
+                const containerRect = container.getBoundingClientRect();
+                const panel2Rect = panel2.getBoundingClientRect();
+                const panel2Start = panel2Rect.left - containerRect.left + container.scrollLeft;
+                const activeIdx = container.scrollLeft > (panel2Start * 0.45) ? 1 : 0;
+
+                if (activeIdx !== activeBottomTableIdx) {
+                    activeBottomTableIdx = activeIdx;
+                    updateBottomTableToggleUI(activeIdx);
+                    updateStreakToggleUI();
+                }
+            });
+        }
+
+        function updateBottomTableToggleUI(activeIdx) {
+            const btn1 = document.getElementById('btnScrollTable1');
+            const btn2 = document.getElementById('btnScrollTable2');
+            if (!btn1 || !btn2) return;
+
+            const activeCls = "px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-indigo-600 shadow-sm transition-all duration-200";
+            const inactiveCls = "px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-700 transition-all duration-200";
+
+            btn1.className = activeIdx === 0 ? activeCls : inactiveCls;
+            btn2.className = activeIdx === 1 ? activeCls.replace('text-indigo-600', 'text-sky-600') : inactiveCls;
+        }
+
+        function buildBottomTableHeader(months, valueColLabel) {
+            const sameYear = months[0].year === months[2].year;
+            const headerLabels = months.map(m => sameYear ? m.monthNameUpper : `${m.monthNameUpper} ${m.year}`);
+
+            return `
+                <tr class="bg-slate-900 text-white">
+                    <th rowspan="2" class="sticky left-0 z-30 bg-slate-900 py-2.5 px-3 text-xs font-bold uppercase text-left sm:text-center border-r border-b border-slate-700 sticky-col-shadow whitespace-nowrap">NAMA AGEN</th>
+                    <th rowspan="2" class="bg-slate-900 py-2.5 px-3 text-xs font-bold uppercase text-center border-r border-b border-slate-700 whitespace-nowrap">REG</th>
+                    <th colspan="2" class="bg-slate-900 py-1.5 px-2 text-xs font-bold uppercase text-center border-r border-b border-slate-700 whitespace-nowrap">${escapeHtml(headerLabels[0])}</th>
+                    <th colspan="2" class="bg-slate-900 py-1.5 px-2 text-xs font-bold uppercase text-center border-r border-b border-slate-700 whitespace-nowrap">${escapeHtml(headerLabels[1])}</th>
+                    <th colspan="2" class="bg-slate-900 py-1.5 px-2 text-xs font-bold uppercase text-center border-b border-slate-700 whitespace-nowrap">${escapeHtml(headerLabels[2])}</th>
+                </tr>
+                <tr class="bg-slate-800 text-slate-100 text-[11px]">
+                    <th class="bg-slate-800 py-1.5 px-2.5 font-bold uppercase text-center border-r border-b border-slate-700 whitespace-nowrap">${escapeHtml(valueColLabel)}</th>
+                    <th class="bg-slate-800 py-1.5 px-2 font-bold uppercase text-center border-r border-b border-slate-700 whitespace-nowrap">%</th>
+                    <th class="bg-slate-800 py-1.5 px-2.5 font-bold uppercase text-center border-r border-b border-slate-700 whitespace-nowrap">${escapeHtml(valueColLabel)}</th>
+                    <th class="bg-slate-800 py-1.5 px-2 font-bold uppercase text-center border-r border-b border-slate-700 whitespace-nowrap">%</th>
+                    <th class="bg-slate-800 py-1.5 px-2.5 font-bold uppercase text-center border-r border-b border-slate-700 whitespace-nowrap">${escapeHtml(valueColLabel)}</th>
+                    <th class="bg-slate-800 py-1.5 px-2 font-bold uppercase text-center border-b border-slate-700 whitespace-nowrap">%</th>
+                </tr>
+            `;
+        }
+
+        function renderStreakDotHtml(tooltipText) {
+            return `
+                <span class="inline-flex items-center justify-center flex-shrink-0" title="${escapeHtml(tooltipText)}" aria-label="${escapeHtml(tooltipText)}">
+                    <span class="streak-beacon">
+                        <span class="streak-beacon-ring"></span>
+                        <span class="streak-beacon-dot"></span>
+                    </span>
+                </span>
+            `;
+        }
+
+        function renderBottomTablesCard(selectedRegion) {
+            const head3 = document.getElementById('bottomSla3Head');
+            const body3 = document.getElementById('bottomSla3Body');
+            const head4 = document.getElementById('bottomSla4Head');
+            const body4 = document.getElementById('bottomSla4Body');
+            const subtitleEl = document.getElementById('bottomAgentsSubtitle');
+            const info3El = document.getElementById('bottomSla3Info');
+            const info4El = document.getElementById('bottomSla4Info');
+            if (!head3 || !body3 || !head4 || !body4) return;
+
+            const months = getThreeConsecutiveMonths();
+            if (months.length < 3) {
+                const emptyRow = '<tr><td colspan="8" class="p-4 text-center text-slate-400">Belum ada data periode yang mencukupi</td></tr>';
+                body3.innerHTML = emptyRow;
+                body4.innerHTML = emptyRow;
+                lastBottomStreakCounts = { sla3: 0, sla4: 0 };
+                updateStreakToggleUI();
+                return;
+            }
+
+            if (subtitleEl) {
+                const regNote = selectedRegion && selectedRegion !== 'ALL' ? ` • Region ${selectedRegion}` : ' • Semua Region';
+                subtitleEl.innerText = `Periode: ${months[0].periodStr} – ${months[2].periodStr}${regNote}`;
+            }
+
+            head3.innerHTML = buildBottomTableHeader(months, 'REV');
+            head4.innerHTML = buildBottomTableHeader(months, 'PLG / OUT');
+
+            const targetPeriods = new Set(months.map(m => m.periodStr));
+            const TARGET_REV_SLA3 = 230000000;
+            const TARGET_EFF_SLA4 = 40; // 40%
+            const qLower = bottomSearchQuery.toLowerCase();
+
+            // 1. Deteksi bulan pertama masing-masing agen muncul di seluruh database (untuk label JOIN ...)
+            const agentFirstPeriod = {};
+            rawData.forEach(row => {
+                const agent = String(row['Nama Agen'] || '').trim();
+                const p = getPeriodFromDate(row['Tanggal']);
+                if (!agent || agent.toLowerCase() === 'tidak diketahui' || !p) return;
+                const pDate = parsePeriodeToDate(p);
+                if (!agentFirstPeriod[agent] || pDate < agentFirstPeriod[agent].date) {
+                    agentFirstPeriod[agent] = { period: p, date: pDate };
+                }
+            });
+
+            // 2. Kumpulkan metrik per Region -> Agen -> Bulan (rev, plg, outbound)
+            const regionMap = {};
+            rawData.forEach(row => {
+                const reg = String(row['Region'] || '').trim();
+                const agent = String(row['Nama Agen'] || '').trim();
+                const period = getPeriodFromDate(row['Tanggal']);
+                if (!reg || reg === '-' || !agent || agent.toLowerCase() === 'tidak diketahui') return;
+                if (selectedRegion && selectedRegion !== 'ALL' && reg.toUpperCase() !== String(selectedRegion).toUpperCase()) return;
+                if (!targetPeriods.has(period)) return;
+
+                if (!regionMap[reg]) regionMap[reg] = {};
+                if (!regionMap[reg][agent]) {
+                    regionMap[reg][agent] = {
+                        agent,
+                        reg,
+                        months: {
+                            [months[0].periodStr]: { rev: 0, plg: 0, outbound: 0 },
+                            [months[1].periodStr]: { rev: 0, plg: 0, outbound: 0 },
+                            [months[2].periodStr]: { rev: 0, plg: 0, outbound: 0 }
+                        }
+                    };
+                }
+
+                const mObj = regionMap[reg][agent].months[period];
+                mObj.rev += Number(row['Rupiah'] || 0);
+                mObj.plg += Number(row['Pelanggan'] || 0);
+
+                const outboundVal = Number(row['Outbound'] || row['Jumlah_Outbound'] || 0);
+                if (outboundVal > 0) {
+                    mObj.outbound = outboundVal;
+                }
+            });
+
+            const regions = Object.keys(regionMap).sort((a, b) => a.localeCompare(b, 'id-ID'));
+            const m0Key = months[0].periodStr;
+            const m1Key = months[1].periodStr;
+            const m2Key = months[2].periodStr;
+
+            /* ----------------------------------------------------------
+                RENDER TABEL 1: SLA 3 (REVENUE < 230.000.000)
+            ---------------------------------------------------------- */
+            let htmlRowsSla3 = '';
+            let globalIdx3 = 0;
+            let totalStreakSla3 = 0;
+            let visibleCountSla3 = 0;
+
+            regions.forEach(reg => {
+                const agents = Object.values(regionMap[reg]);
+
+                const bottom3SetByMonth = {};
+                months.forEach(m => {
+                    const underTargetInMonth = agents
+                        .filter(a => a.months[m.periodStr].rev > 0 && a.months[m.periodStr].rev < TARGET_REV_SLA3)
+                        .sort((a, b) => a.months[m.periodStr].rev - b.months[m.periodStr].rev)
+                        .slice(0, 3);
+                    bottom3SetByMonth[m.periodStr] = new Set(underTargetInMonth.map(a => a.agent));
+                });
+
+                const anchorBottom3Full = agents
+                    .filter(a => a.months[m2Key].rev > 0 && a.months[m2Key].rev < TARGET_REV_SLA3)
+                    .sort((a, b) => a.months[m2Key].rev - b.months[m2Key].rev)
+                    .slice(0, 3)
+                    .sort((a, b) => b.months[m2Key].rev - a.months[m2Key].rev)
+                    .map(item => ({
+                        item,
+                        isStreak: bottom3SetByMonth[m0Key].has(item.agent) &&
+                                  bottom3SetByMonth[m1Key].has(item.agent) &&
+                                  bottom3SetByMonth[m2Key].has(item.agent)
+                    }));
+
+                const matchingSearchRows = anchorBottom3Full.filter(entry =>
+                    !qLower || entry.item.agent.toLowerCase().includes(qLower) || reg.toLowerCase().includes(qLower)
+                );
+                totalStreakSla3 += matchingSearchRows.filter(e => e.isStreak).length;
+
+                const visibleEntries = bottomOnlyStreak
+                    ? matchingSearchRows.filter(e => e.isStreak)
+                    : matchingSearchRows;
+
+                visibleEntries.forEach(({ item, isStreak }, idxInReg) => {
+                    const isLastInReg = idxInReg === visibleEntries.length - 1;
+                    const rowBorderClass = isLastInReg ? 'border-b-2 border-slate-400' : 'border-b border-slate-300';
+
+                    const nameBgClass = isStreak
+                        ? 'bg-rose-50 group-hover:bg-rose-100'
+                        : (globalIdx3 % 2 === 1 ? 'bg-sky-50 group-hover:bg-sky-100' : 'bg-white group-hover:bg-slate-100');
+
+                    const streakHtml = isStreak
+                        ? renderStreakDotHtml(`Terdeteksi 3 bulan berturut-turut (${m0Key} – ${m2Key}) masuk 3 terbawah Revenue < Rp 230 Jt`)
+                        : '';
+
+                    const renderMonthSla3 = (monthObj, isLastMonth) => {
+                        const rev = item.months[monthObj.periodStr].rev || 0;
+                        const pct = TARGET_REV_SLA3 > 0 ? (rev / TARGET_REV_SLA3) * 100 : 0;
+                        const rightBorder = isLastMonth ? '' : 'border-r border-slate-300';
+
+                        const firstInfo = agentFirstPeriod[item.agent];
+                        const monthDate = parsePeriodeToDate(monthObj.periodStr);
+                        if (rev === 0 && firstInfo && firstInfo.date > monthDate) {
+                            return `<td colspan="2" class="py-2 px-3 text-center text-[11px] sm:text-xs font-semibold text-slate-600 bg-white ${rowBorderClass} ${rightBorder} whitespace-nowrap">JOIN ${escapeHtml(firstInfo.period.toUpperCase())}</td>`;
+                        }
+
+                        const statusKey = rev >= TARGET_REV_SLA3
+                            ? 'pass'
+                            : (bottom3SetByMonth[monthObj.periodStr].has(item.agent) ? 'bottom3' : 'under');
+                        const meta = getStatusMeta(statusKey);
+
+                        const revFormatted = Math.round(rev).toLocaleString('id-ID');
+                        const pctFormatted = pct.toFixed(1).replace('.', ',') + '%';
+
+                        return `
+                            <td title="${escapeHtml(meta.label)}" class="py-2 px-2.5 text-right font-medium tabular-nums whitespace-nowrap border-r border-slate-300/70 ${rowBorderClass} ${meta.cls}">${revFormatted}</td>
+                            <td title="${escapeHtml(meta.label)}" class="py-2 px-2 text-right font-bold tabular-nums whitespace-nowrap ${rowBorderClass} ${rightBorder} ${meta.cls}">
+                                <span class="inline-flex items-center justify-end gap-1"><span>${pctFormatted}</span>${meta.icon}</span>
+                            </td>
+                        `;
+                    };
+
+                    const regCell = idxInReg === 0
+                        ? `<td rowspan="${visibleEntries.length}" class="py-2 px-3 text-center align-middle font-bold text-slate-800 bg-white border-r border-b-2 border-slate-400 whitespace-nowrap">${escapeHtml(reg)}</td>`
+                        : '';
+
+                    htmlRowsSla3 += `
+                        <tr class="group transition-colors">
+                            <td class="sticky left-0 z-10 py-2 px-3 font-semibold text-slate-800 ${nameBgClass} ${rowBorderClass} border-r border-slate-300 sticky-col-shadow whitespace-nowrap transition-colors">
+                                <div class="flex items-center justify-between gap-2.5">
+                                    <span>${escapeHtml(item.agent.toUpperCase())}</span>
+                                    ${streakHtml}
+                                </div>
+                            </td>
+                            ${regCell}
+                            ${renderMonthSla3(months[0], false)}
+                            ${renderMonthSla3(months[1], false)}
+                            ${renderMonthSla3(months[2], true)}
+                        </tr>
+                    `;
+                    globalIdx3++;
+                    visibleCountSla3++;
+                });
+            });
+
+            if (info3El) {
+                info3El.innerText = (qLower || bottomOnlyStreak)
+                    ? `Menampilkan ${visibleCountSla3} agen sesuai filter`
+                    : `Menampilkan ${visibleCountSla3} agen (3 terbawah per region, Revenue < Rp 230 Jt)`;
+            }
+
+            const emptyMsg3 = bottomOnlyStreak
+                ? `Tidak ada agen berstatus 3 bulan berturut-turut di bawah Rp 230 Jt${qLower ? ` untuk "${escapeHtml(bottomSearchQuery)}"` : ''}.`
+                : (qLower
+                    ? `Tidak ditemukan agen/region yang cocok dengan "${escapeHtml(bottomSearchQuery)}".`
+                    : `Tidak ada agen di bawah target Rp 230.000.000 pada ${escapeHtml(m2Key)}.`);
+            body3.innerHTML = htmlRowsSla3 || `<tr><td colspan="8" class="p-6 text-center text-slate-400 font-medium">${emptyMsg3}</td></tr>`;
+
+            /* ----------------------------------------------------------
+                RENDER TABEL 2: SLA 4 (EFEKTIFITAS < 40%)
+            ---------------------------------------------------------- */
+            let htmlRowsSla4 = '';
+            let globalIdx4 = 0;
+            let totalStreakSla4 = 0;
+            let visibleCountSla4 = 0;
+
+            regions.forEach(reg => {
+                const agents = Object.values(regionMap[reg]);
+
+                const getEff = (agentObj, periodKey) => {
+                    const m = agentObj.months[periodKey];
+                    return m.outbound > 0 ? (m.plg / m.outbound) * 100 : null;
+                };
+
+                const bottom3EffSetByMonth = {};
+                months.forEach(m => {
+                    const underTargetInMonth = agents
+                        .filter(a => {
+                            const eff = getEff(a, m.periodStr);
+                            return eff !== null && eff < TARGET_EFF_SLA4;
+                        })
+                        .sort((a, b) => getEff(a, m.periodStr) - getEff(b, m.periodStr))
+                        .slice(0, 3);
+                    bottom3EffSetByMonth[m.periodStr] = new Set(underTargetInMonth.map(a => a.agent));
+                });
+
+                const anchorBottom3EffFull = agents
+                    .filter(a => {
+                        const eff = getEff(a, m2Key);
+                        return eff !== null && eff < TARGET_EFF_SLA4;
+                    })
+                    .sort((a, b) => getEff(a, m2Key) - getEff(b, m2Key))
+                    .slice(0, 3)
+                    .sort((a, b) => getEff(b, m2Key) - getEff(a, m2Key))
+                    .map(item => ({
+                        item,
+                        isStreak: bottom3EffSetByMonth[m0Key].has(item.agent) &&
+                                  bottom3EffSetByMonth[m1Key].has(item.agent) &&
+                                  bottom3EffSetByMonth[m2Key].has(item.agent)
+                    }));
+
+                const matchingSearchRows = anchorBottom3EffFull.filter(entry =>
+                    !qLower || entry.item.agent.toLowerCase().includes(qLower) || reg.toLowerCase().includes(qLower)
+                );
+                totalStreakSla4 += matchingSearchRows.filter(e => e.isStreak).length;
+
+                const visibleEntries = bottomOnlyStreak
+                    ? matchingSearchRows.filter(e => e.isStreak)
+                    : matchingSearchRows;
+
+                visibleEntries.forEach(({ item, isStreak }, idxInReg) => {
+                    const isLastInReg = idxInReg === visibleEntries.length - 1;
+                    const rowBorderClass = isLastInReg ? 'border-b-2 border-slate-400' : 'border-b border-slate-300';
+
+                    const nameBgClass = isStreak
+                        ? 'bg-rose-50 group-hover:bg-rose-100'
+                        : (globalIdx4 % 2 === 1 ? 'bg-sky-50 group-hover:bg-sky-100' : 'bg-white group-hover:bg-slate-100');
+
+                    const streakHtml = isStreak
+                        ? renderStreakDotHtml(`Terdeteksi 3 bulan berturut-turut (${m0Key} – ${m2Key}) masuk 3 terbawah Efektifitas < 40%`)
+                        : '';
+
+                    const renderMonthSla4 = (monthObj, isLastMonth) => {
+                        const mData = item.months[monthObj.periodStr];
+                        const eff = getEff(item, monthObj.periodStr);
+                        const rightBorder = isLastMonth ? '' : 'border-r border-slate-300';
+
+                        const firstInfo = agentFirstPeriod[item.agent];
+                        const monthDate = parsePeriodeToDate(monthObj.periodStr);
+                        if (eff === null && firstInfo && firstInfo.date > monthDate) {
+                            return `<td colspan="2" class="py-2 px-3 text-center text-[11px] sm:text-xs font-semibold text-slate-600 bg-white ${rowBorderClass} ${rightBorder} whitespace-nowrap">JOIN ${escapeHtml(firstInfo.period.toUpperCase())}</td>`;
+                        }
+
+                        if (eff === null) {
+                            return `
+                                <td class="py-2 px-2.5 text-center text-slate-400 bg-slate-50 border-r border-slate-300/70 ${rowBorderClass} whitespace-nowrap">-</td>
+                                <td class="py-2 px-2 text-center text-slate-400 bg-slate-50 ${rowBorderClass} ${rightBorder} whitespace-nowrap">-</td>
+                            `;
+                        }
+
+                        const statusKey = eff >= TARGET_EFF_SLA4
+                            ? 'pass'
+                            : (bottom3EffSetByMonth[monthObj.periodStr].has(item.agent) ? 'bottom3' : 'under');
+                        const meta = getStatusMeta(statusKey);
+
+                        const ratioFormatted = `${mData.plg.toLocaleString('id-ID')} / ${mData.outbound.toLocaleString('id-ID')}`;
+                        const pctFormatted = eff.toFixed(1).replace('.', ',') + '%';
+
+                        return `
+                            <td title="${escapeHtml(meta.label)}" class="py-2 px-2.5 text-right font-medium tabular-nums whitespace-nowrap border-r border-slate-300/70 ${rowBorderClass} ${meta.cls}">${ratioFormatted}</td>
+                            <td title="${escapeHtml(meta.label)}" class="py-2 px-2 text-right font-bold tabular-nums whitespace-nowrap ${rowBorderClass} ${rightBorder} ${meta.cls}">
+                                <span class="inline-flex items-center justify-end gap-1"><span>${pctFormatted}</span>${meta.icon}</span>
+                            </td>
+                        `;
+                    };
+
+                    const regCell = idxInReg === 0
+                        ? `<td rowspan="${visibleEntries.length}" class="py-2 px-3 text-center align-middle font-bold text-slate-800 bg-white border-r border-b-2 border-slate-400 whitespace-nowrap">${escapeHtml(reg)}</td>`
+                        : '';
+
+                    htmlRowsSla4 += `
+                        <tr class="group transition-colors">
+                            <td class="sticky left-0 z-10 py-2 px-3 font-semibold text-slate-800 ${nameBgClass} ${rowBorderClass} border-r border-slate-300 sticky-col-shadow whitespace-nowrap transition-colors">
+                                <div class="flex items-center justify-between gap-2.5">
+                                    <span>${escapeHtml(item.agent.toUpperCase())}</span>
+                                    ${streakHtml}
+                                </div>
+                            </td>
+                            ${regCell}
+                            ${renderMonthSla4(months[0], false)}
+                            ${renderMonthSla4(months[1], false)}
+                            ${renderMonthSla4(months[2], true)}
+                        </tr>
+                    `;
+                    globalIdx4++;
+                    visibleCountSla4++;
+                });
+            });
+
+            if (info4El) {
+                info4El.innerText = (qLower || bottomOnlyStreak)
+                    ? `Menampilkan ${visibleCountSla4} agen sesuai filter`
+                    : `Menampilkan ${visibleCountSla4} agen (3 terbawah per region, Efektifitas < 40%)`;
+            }
+
+            const emptyMsg4 = bottomOnlyStreak
+                ? `Tidak ada agen berstatus 3 bulan berturut-turut di bawah 40%${qLower ? ` untuk "${escapeHtml(bottomSearchQuery)}"` : ''}.`
+                : (qLower
+                    ? `Tidak ditemukan agen/region yang cocok dengan "${escapeHtml(bottomSearchQuery)}".`
+                    : `Tidak ada agen dengan efektifitas di bawah 40% pada ${escapeHtml(m2Key)}.`);
+            body4.innerHTML = htmlRowsSla4 || `<tr><td colspan="8" class="p-6 text-center text-slate-400 font-medium">${emptyMsg4}</td></tr>`;
+
+            lastBottomStreakCounts = { sla3: totalStreakSla3, sla4: totalStreakSla4 };
+            updateStreakToggleUI();
+        }
+
+        function getStatusMeta(status) {
+            if (status === 'pass') {
+                return {
+                    cls: 'bg-emerald-100 text-emerald-950',
+                    icon: '',
+                    label: 'Capai target'
+                };
+            }
+            if (status === 'bottom3') {
+                return {
+                    cls: 'bg-rose-200 text-rose-950',
+                    icon: '',
+                    label: 'Di bawah target & masuk 3 terbawah'
+                };
+            }
+            return {
+                cls: 'bg-amber-100 text-amber-950',
+                icon: '',
+                label: 'Di bawah target (bukan 3 terbawah)'
+            };
+        }
+
         function applyFilter() {
             applyFilterWithoutAnimation();
         }
@@ -2501,10 +3229,18 @@
             
             lastFilteredData = filtered; 
             renderLeaderboard(filtered);
+            renderBottomTablesCard(selectedRegion);
         }
 
         function resetFilter() {
             document.getElementById('filterRegion').value = 'ALL';
+            bottomSearchQuery = '';
+            bottomOnlyStreak = false;
+            const bSearch = document.getElementById('bottomAgentsSearch');
+            if (bSearch) bSearch.value = '';
+            const bClear = document.getElementById('btnClearBottomSearch');
+            if (bClear) bClear.classList.add('hidden');
+            updateStreakToggleUI();
             const latestSla = getLatestYearMonthSla(rawData);
             populateSlaYearDropdown(latestSla.tahun, latestSla.bulan);
             applySlaPeriodDates();
