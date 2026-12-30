@@ -1428,6 +1428,26 @@
         html body .text-emerald-950 { color:#d1fae5; }
         html body .border-emerald-400 { border-color:rgba(52,211,153,.5); }
     </style>
+    <style>
+        /* ===== KARTU 3 AGEN TERBAWAH: palet gelap yang lebih tenang ===== */
+        #bottomCard table td, #bottomCard table th { border-color: rgba(148,163,184,.14); }
+        #bottomCard .bg-white { background: #0e1b36; }
+        #bottomCard .bg-sky-50 { background: #122141; }
+        #bottomCard .bg-rose-50 { background: #2a1b32; }
+        #bottomCard .bg-emerald-100 { background: rgba(16,185,129,.14); }
+        #bottomCard .bg-amber-100 { background: rgba(245,158,11,.10); }
+        #bottomCard .bg-rose-200 { background: rgba(244,63,94,.16); }
+        #bottomCard .text-emerald-950 { color: #a7f3d0; }
+        #bottomCard .text-amber-950 { color: #f3d9a4; }
+        #bottomCard .text-rose-950 { color: #fecdd3; }
+        #bottomCard .text-rose-700 { color: #fda4af; }
+        #bottomCard .text-slate-800 { color: #e2e8f0; }
+        #bottomCard .text-slate-700 { color: #cbd5e1; }
+        #bottomCard .text-slate-600, #bottomCard .text-slate-500 { color: #94a3b8; }
+        #bottomCard .text-slate-400 { color: #64748b; }
+        #bottomCard .border-emerald-400, #bottomCard .border-amber-400, #bottomCard .border-rose-400 { border-color: rgba(148,163,184,.25); }
+        #bottomCard tr.group:hover > td { filter: brightness(1.12); }
+    </style>
 </head>
 <body class="p-3 sm:p-6 text-slate-800">
 
@@ -1603,7 +1623,7 @@
                 </div>
 
                 <!-- KARTU PALING BAWAH: 2 Tabel dalam 1 Kartu (Bisa Digulir Kiri/Kanan) -->
-                <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-100 flex flex-col overflow-hidden">
+                <div id="bottomCard" class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-100 flex flex-col overflow-hidden">
                     <!-- Header Kartu + Kontrol Geser Kiri/Kanan -->
                     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-100">
                         <div>
