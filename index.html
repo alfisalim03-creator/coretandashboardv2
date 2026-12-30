@@ -1313,9 +1313,6 @@
             #appHeader p { display:none; }
 
             /* Judul filter di atas, dua tombol sejajar sama lebar di bawahnya */
-            div:has(> div > .btn-sync) { flex-direction:column; align-items:stretch; gap:.6rem; }
-            div:has(> .btn-sync) { display:grid; grid-template-columns:1fr 1fr; }
-            html body div:has(> .btn-sync) > button { justify-content:center; white-space:nowrap; min-height:2.4rem; margin:0; }
 
             /* Kartu angka: satu kolom, label kiri & angka tidak terpotong */
             html body #kpiUtama { grid-template-columns:1fr; }
@@ -1448,6 +1445,15 @@
         #bottomCard .border-emerald-400, #bottomCard .border-amber-400, #bottomCard .border-rose-400 { border-color: rgba(148,163,184,.25); }
         #bottomCard tr.group:hover > td { filter: brightness(1.12); }
     </style>
+    <style>
+        /* ===== FILTER: tab di header kartu, tombol aksi di baris tanggal (kanan) ===== */
+        [id^="tabSlot"] #appTabs { padding: 0; }
+        @media (max-width:639px) {
+            [id^="tabSlot"] { width: 100%; margin-left: 0 !important; }
+            .filter-actions { width: 100%; display: grid; grid-template-columns: 1fr 1fr; margin-left: 0 !important; }
+            .filter-actions button { justify-content: center; }
+        }
+    </style>
 </head>
 <body class="p-3 sm:p-6 text-slate-800">
 
@@ -1487,7 +1493,14 @@
         <!-- SLOT BANNER TEMA HARI BESAR (di bawah header, tepat di atas tombol tab) -->
         <div id="holidayBannerSlot" class="hidden"></div>
 
-        <!-- NAVIGASI TAB: di bawah header, sama di desktop dan ponsel -->
+
+        <div id="appMain">
+        <!-- WADAH 1: SLA 3 -->
+        <div id="slaContainer" class="space-y-4 sm:space-y-6">
+            <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-100 space-y-4">
+                <div class="flex items-center justify-between gap-3 flex-wrap">
+                    <h3 class="text-sm font-bold text-slate-700">Filter Pencapaian</h3>
+                    <div id="tabSlotSla" class="ml-auto flex items-center">
         <nav id="appTabs" class="hide-scrollbar" aria-label="Menu dashboard">
                 <button onclick="switchTab('sla3')" id="btnSla3" class="flex-shrink-0 whitespace-nowrap w-auto px-5 py-3 rounded-xl font-semibold text-sm transition-all shadow-sm bg-indigo-600 text-white text-center">
                     Pencapaian Collection
@@ -1499,27 +1512,6 @@
                     Progres Tagihan
                 </button>
         </nav>
-
-        <div id="appMain">
-        <!-- WADAH 1: SLA 3 -->
-        <div id="slaContainer" class="space-y-4 sm:space-y-6">
-            <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-100 space-y-4">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <h3 class="text-sm font-bold text-slate-700">Filter Pencapaian</h3>
-                        <p class="text-[11px] text-slate-400">Pilih tahun, bulan, region, & rentang tgl spesifik</p>
-                    </div>
-                    <div class="flex items-center gap-2">
-                    <button type="button" onclick="forceRefreshData()" class="btn-sync px-3 py-1.5 text-xs font-semibold rounded-xl shadow-sm flex items-center gap-1.5">
-                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
-                        Sinkronkan Data
-                    </button>
-                    <button onclick="resetFilter()" class="px-3 py-1.5 bg-rose-50 text-rose-600 border border-rose-200 text-xs font-semibold rounded-xl hover:bg-rose-100 transition-colors shadow-sm flex items-center gap-1.5">
-                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                        </svg>
-                        Reset Filter
-                    </button>
                     </div>
                 </div>
                 <div class="space-y-2.5 pt-2 border-t border-slate-100">
@@ -1541,6 +1533,18 @@
                             <span class="text-slate-300">|</span>
                             <input type="date" id="endDate" onclick="try{this.showPicker();}catch(e){}" onchange="applyFilter()" class="text-sm bg-transparent border-none focus:outline-none focus:ring-0 text-slate-700 cursor-pointer font-medium w-[110px] sm:w-[120px]">
                         </div>
+                    <div class="filter-actions ml-auto flex items-center gap-2">
+                    <button type="button" onclick="forceRefreshData()" class="btn-sync px-3 py-1.5 text-xs font-semibold rounded-xl shadow-sm flex items-center gap-1.5">
+                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                        Sinkronkan Data
+                    </button>
+                    <button onclick="resetFilter()" class="px-3 py-1.5 bg-rose-50 text-rose-600 border border-rose-200 text-xs font-semibold rounded-xl hover:bg-rose-100 transition-colors shadow-sm flex items-center gap-1.5">
+                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                        </svg>
+                        Reset Filter
+                    </button>
+                    </div>
                     </div>
                 </div>
             </div>
@@ -1762,23 +1766,9 @@
         <!-- WADAH 2: PROGRES TAGIHAN -->
         <div id="progresContainer" class="hidden space-y-4 sm:space-y-6 pb-8">
             <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-100 space-y-4 mt-2">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <h3 class="text-sm font-bold text-slate-700">Filter Pencapaian</h3>
-                        <p class="text-[11px] text-slate-400">Pilih tahun, bulan, region, & rentang tgl spesifik</p>
-                    </div>
-                    <div class="flex items-center gap-2">
-                    <button type="button" onclick="forceRefreshData()" class="btn-sync px-3 py-1.5 text-xs font-semibold rounded-xl shadow-sm flex items-center gap-1.5">
-                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
-                        Sinkronkan Data
-                    </button>
-                    <button onclick="resetProgresFilter()" class="px-3 py-1.5 bg-rose-50 text-rose-600 border border-rose-200 text-xs font-semibold rounded-xl hover:bg-rose-100 transition-colors shadow-sm flex items-center gap-1.5">
-                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                        </svg>
-                        Reset Filter
-                    </button>
-                    </div>
+                <div class="flex items-center justify-between gap-3 flex-wrap">
+                    <h3 class="text-sm font-bold text-slate-700">Filter Pencapaian</h3>
+                    <div id="tabSlotProg" class="ml-auto flex items-center"></div>
                 </div>
                 <div class="billing-tabs bg-slate-100 p-1.5 rounded-xl border border-slate-200 shadow-inner" aria-label="Jenis tagihan">
                     <button onclick="setBillingType('prepaid')" id="btnPrepaid" class="px-5 py-2.5 rounded-lg bg-white shadow-sm text-rose-600 transition-all flex-shrink-0 sm:flex-none text-center whitespace-nowrap">Prabayar</button>
@@ -1800,6 +1790,18 @@
                         <input type="date" id="progStartDate" onclick="try{this.showPicker();}catch(e){}" onchange="applyProgresFilter()" class="text-sm bg-transparent border-none focus:outline-none focus:ring-0 text-slate-700 cursor-pointer font-medium w-[110px] sm:w-[120px]">
                         <span class="text-slate-300">|</span>
                         <input type="date" id="progEndDate" onclick="try{this.showPicker();}catch(e){}" onchange="applyProgresFilter()" class="text-sm bg-transparent border-none focus:outline-none focus:ring-0 text-slate-700 cursor-pointer font-medium w-[110px] sm:w-[120px]">
+                    </div>
+                    <div class="filter-actions ml-auto flex items-center gap-2">
+                    <button type="button" onclick="forceRefreshData()" class="btn-sync px-3 py-1.5 text-xs font-semibold rounded-xl shadow-sm flex items-center gap-1.5">
+                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                        Sinkronkan Data
+                    </button>
+                    <button onclick="resetProgresFilter()" class="px-3 py-1.5 bg-rose-50 text-rose-600 border border-rose-200 text-xs font-semibold rounded-xl hover:bg-rose-100 transition-colors shadow-sm flex items-center gap-1.5">
+                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                        </svg>
+                        Reset Filter
+                    </button>
                     </div>
                 </div>
             </div>
@@ -2553,8 +2555,15 @@
         /* ==========================================================
             TAB UTAMA
         ========================================================== */
+        function placeTabNav(tab) {
+            const nav = document.getElementById('appTabs');
+            const slot = document.getElementById(tab === 'progres' ? 'tabSlotProg' : 'tabSlotSla');
+            if (nav && slot && nav.parentElement !== slot) slot.appendChild(nav);
+        }
+
         function switchTab(tab, skipAnim = false) {
             const runSwitch = () => {
+                placeTabNav(tab);
                 currentTab = tab;
                 const btn3 = document.getElementById('btnSla3'), btnP = document.getElementById('btnProgres');
                 const slaBox = document.getElementById('slaContainer'), progBox = document.getElementById('progresContainer');
